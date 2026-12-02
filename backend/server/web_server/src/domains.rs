@@ -12,5 +12,8 @@ pub fn init(
     #[cfg(feature = "auth")]
     auth::controller::AuthDomain::init("/auth", registry, &mut router)?;
 
+    #[cfg(feature = "visual")]
+    visual::controller::VisualDomain::init("/visual", registry, &mut router)?;
+
     Ok(router)
 }

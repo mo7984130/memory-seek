@@ -1,0 +1,127 @@
+use common_core::contextual::ContextualResult;
+use common_core::ext::result::ToOkExt;
+use common_core::time::DateTime;
+use common_crypto::token_cipher::TokenCipher;
+use sea_orm::prelude::*;
+use sea_orm::{ActiveModelBehavior, DeriveEntityModel, DeriveRelation, EnumIter};
+use serde::{Deserialize, Serialize};
+use type_core::{UserId, VisualId};
+
+use crate::model::visual::VisualView;
+use crate::visual_kind::VisualKind;
+use crate::visual_token::VisualToken;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, DeriveEntityModel)]
+#[sea_orm(table_name = "visual_visual")]
+pub struct Model {
+    /// 主键ID
+    #[sea_orm(primary_key)]
+    pub id: VisualId,
+
+    /// 上传者ID
+    pub owner_id: UserId,
+
+    /// 名称
+    pub name: String,
+
+    /// 文件大小(字节)
+    pub size: i64,
+
+    /// 宽度(像素)
+    pub width: i32,
+
+    /// 高度(像素)
+    pub height: i32,
+
+    /// 类型
+    pub kind: VisualKind,
+
+    /// 视频的长度 (照片为0)
+    pub duration_ms: i64,
+
+    /// 文件哈希值
+    #[sea_orm(unique)]
+    pub hash: String,
+
+    /// OSS文件ID
+    pub file_id: String,
+
+    /// 喜欢的总数
+    pub like_count: i64,
+
+    /// 评论总数
+    pub comment_count: i64,
+
+    #[sea_orm(default_expr = "sea_orm::sea_query::Expr::current_timestamp()")]
+    pub updated_at: DateTime,
+
+    #[sea_orm(default_expr = "sea_orm::sea_query::Expr::current_timestamp()")]
+    pub created_at: DateTime,
+}
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {}
+impl ActiveModelBehavior for ActiveModel {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisualRecord {
+    pub id: VisualId,
+    pub owner_id: UserId,
+    pub name: String,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+    pub kind: VisualKind,
+    pub duration_ms: u64,
+    pub hash: String,
+    pub file_id: String,
+    pub like_count: u64,
+    pub comment_count: u64,
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
+}
+
+impl From<Model> for VisualRecord {
+    fn from(value: Model) -> Self {
+        Self {
+            id: value.id,
+            owner_id: value.owner_id,
+            name: value.name,
+            size: value.size as u64,
+            width: value.width as u32,
+            height: value.height as u32,
+            duration_ms: value.duration_ms as u64,
+            kind: value.kind,
+            hash: value.hash,
+            file_id: value.file_id,
+            comment_count: value.comment_count as u64,
+            like_count: value.like_count as u64,
+            created_at: value.created_at,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
+impl VisualView {
+    pub fn from_record(
+        record: VisualRecord,
+        viewer_id: UserId,
+        is_liked: bool,
+        token_cipher: &TokenCipher,
+    ) -> ContextualResult<Self> {
+        let tokens = VisualToken::tokens(record.kind, record.file_id, viewer_id, token_cipher)?;
+        Self {
+            id: record.id,
+            owner_id: record.owner_id,
+            name: record.name,
+            width: record.width,
+            height: record.height,
+            size: record.size,
+            created_at: record.created_at,
+            kind: record.kind,
+            duration_ms: record.duration_ms,
+            is_liked,
+            tokens,
+        }
+        .to_ok()
+    }
+}

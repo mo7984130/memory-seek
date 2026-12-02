@@ -9,15 +9,16 @@ members = [
     "common/types/core",
     "common/types/audit",
     "common/types/auth",
+    "common/types/visual",
     "common/api",
 
     "backend/libs/email_client",
     "backend/libs/media_validator",
     "backend/libs/s3_client",
     "backend/domains/constant",
-    "backend/domains/share",
     "backend/domains/audit",
     "backend/domains/auth",
+    "backend/domains/visual",
     "backend/server/server",
     "backend/server/web_server",
     "backend/server/cli",
@@ -47,20 +48,20 @@ common-core.path = "common/common/core"
 common-db.path = "common/common/db"
 common-crypto.path = "common/common/crypto"
 common-web.path = "common/common/web"
-# common-tokio.path = "common/common/tokio"
 
 type-core.path = "common/types/core"
 type-audit.path = "common/types/audit"
 type-auth.path = "common/types/auth"
+type-visual.path = "common/types/visual"
 api.path = "common/api"
 
 email_client.path = "backend/libs/email_client"
 media_validator.path = "backend/libs/media_validator"
 s3-client.path = "backend/libs/s3_client"
 constant.path = "backend/domains/constant"
-share.path = "backend/domains/share"
 audit.path = "backend/domains/audit"
 auth.path = "backend/domains/auth"
+visual.path = "backend/domains/visual"
 server.path = "backend/server/server"
 
 # 时间

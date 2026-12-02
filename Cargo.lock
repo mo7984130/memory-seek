@@ -291,6 +291,7 @@ dependencies = [
  "tracing",
  "type-auth",
  "type-core",
+ "type-visual",
  "validator",
 ]
 
@@ -868,12 +869,12 @@ dependencies = [
  "s3-client",
  "sea-orm",
  "serde_json",
- "share",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
  "type-auth",
  "type-core",
+ "type-visual",
  "uuid",
  "validator",
 ]
@@ -2418,6 +2419,7 @@ dependencies = [
  "tokio",
  "tracing",
  "type-auth",
+ "type-core",
  "uuid",
 ]
 
@@ -8097,18 +8099,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "share"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "common-core",
- "common-crypto",
- "postcard",
- "serde",
- "type-core",
-]
-
-[[package]]
 name = "shellexpand"
 version = "3.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9308,6 +9298,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "type-visual"
+version = "0.4.0"
+dependencies = [
+ "base64 0.23.1",
+ "common-core",
+ "common-crypto",
+ "common-db",
+ "linkme",
+ "postcard",
+ "sea-orm",
+ "serde",
+ "type-core",
+]
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9616,6 +9621,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "visual"
+version = "0.16.1"
+dependencies = [
+ "axum",
+ "common-core",
+ "common-crypto",
+ "common-web",
+ "constant",
+ "deadpool-redis",
+ "multi-level-cache",
+ "sea-orm",
+ "thiserror 2.0.21",
+ "tracing",
+ "type-core",
+ "type-visual",
+]
+
+[[package]]
 name = "vswhom"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9884,6 +9907,7 @@ dependencies = [
  "tracing",
  "type-core",
  "uuid",
+ "visual",
 ]
 
 [[package]]

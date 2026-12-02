@@ -1,0 +1,30 @@
+[package]
+name = "visual"
+version = "0.16.1"
+edition.workspace = true
+license.workspace = true
+
+[features]
+controller = ["dep:common-web", "dep:axum"]
+
+[dependencies]
+common-core.workspace = true
+common-crypto.workspace = true
+type-core.workspace = true
+type-visual = { workspace = true, features = ["orm"] }
+constant.workspace = true
+
+# controller feature
+common-web = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+
+# 日志
+tracing.workspace = true
+# ORM
+sea-orm.workspace = true
+# Redis
+deadpool-redis.workspace = true
+# 错误定义
+thiserror.workspace = true
+# 多级缓存
+multi-level-cache.workspace = true

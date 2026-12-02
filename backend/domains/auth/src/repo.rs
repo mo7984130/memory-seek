@@ -9,9 +9,9 @@ use constant::RedisKeys;
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
 use sea_orm::ConnectionTrait;
-use share::visual_token::VisualToken;
 use type_auth::{UserInfo, UserRecord};
 use type_core::UserId;
+use type_visual::visual_token::VisualToken;
 
 use crate::{constant::CACHE_REFRESH_TOKEN_TTL, error::AuthError, mapper::AuthMapper};
 

@@ -15,9 +15,9 @@ common-db.workspace = true
 common-crypto = { workspace = true, features = ["tokio"] }
 type-core.workspace = true
 type-auth = { workspace = true, features = ["orm"] }
+type-visual.workspace = true
 constant.workspace = true
 audit.workspace = true
-share.workspace = true
 media_validator.workspace = true
 s3-client.workspace = true
 # ORM

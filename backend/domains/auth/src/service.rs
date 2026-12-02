@@ -22,7 +22,6 @@ use constant::{AuditEventTypes, RedisKeys};
 use media_validator::{MediaMetadata, MediaValidator};
 use sea_orm::DatabaseConnection;
 use serde_json::json;
-use share::visual_token::VisualToken;
 use tokio::task;
 use type_auth::{
     CreateAdminArgs, InviterCodeResponse, LoginRequest, LoginResponse, RefreshAccessTokenResponse,
@@ -30,6 +29,7 @@ use type_auth::{
 };
 use type_core::UserId;
 use type_core::viusal::VisualTokenStr;
+use type_visual::visual_token::VisualToken;
 use validator::Validate;
 
 use crate::constant::{

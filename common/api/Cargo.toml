@@ -8,6 +8,7 @@ license.workspace = true
 common-core.workspace = true
 type-core.workspace = true
 type-auth.workspace = true
+type-visual.workspace = true
 
 # Http类型库
 http.workspace = true
