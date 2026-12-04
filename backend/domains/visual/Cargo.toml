@@ -5,14 +5,18 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-controller = ["dep:common-web", "dep:axum"]
+controller = ["dep:common-web", "dep:axum", "common-core/axum"]
 
 [dependencies]
 common-core.workspace = true
+common-db.workspace = true
 common-crypto.workspace = true
 type-core.workspace = true
 type-visual = { workspace = true, features = ["orm"] }
 constant.workspace = true
+media_validator.workspace = true
+s3-client.workspace = true
+audit.workspace = true
 
 # controller feature
 common-web = { workspace = true, optional = true }
@@ -28,3 +32,15 @@ deadpool-redis.workspace = true
 thiserror.workspace = true
 # 多级缓存
 multi-level-cache.workspace = true
+# 字节
+bytes.workspace = true
+# 异步运行时
+tokio.workspace = true
+# 异步工具
+futures-util.workspace = true
+# 哈希
+blake3.workspace = true
+# UUID
+uuid = { workspace = true, features = ["v7"] }
+# Json
+serde_json.workspace = true

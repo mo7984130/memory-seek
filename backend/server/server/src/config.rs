@@ -11,6 +11,9 @@ use tracing::{debug, info};
 pub type ConfigSource = ::config::Config;
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[serde(default)]
+    pub dirs: crate::setup::base::dirs::Config,
+
     #[cfg(feature = "db")]
     pub database: crate::setup::base::db::Config,
     #[cfg(feature = "redis")]

@@ -15,7 +15,6 @@ pub struct VisualTokens {
 pub struct VisualView {
     pub id: VisualId,
     pub owner_id: UserId,
-    pub name: String,
     pub width: u32,
     pub height: u32,
     pub size: u64,

@@ -114,7 +114,11 @@ impl AuthService {
             if let AuthInsertResult::Suc(user) = &result {
                 AuditRecorder::append(
                     txn,
-                    AuditEvent::new(AuditEventTypes::auth::Register, AuditActor::User(user.id)),
+                    AuditEvent::new(
+                        AuditEventTypes::auth::Register,
+                        AuditActor::User(user.id),
+                        None,
+                    ),
                 )
                 .await?;
             };
@@ -326,8 +330,11 @@ impl AuthService {
 
             AuditRecorder::append(
                 txn,
-                AuditEvent::new(AuditEventTypes::auth::Login, AuditActor::User(user.id))
-                    .with_detail(serde_json::json!({ "client_ip": client_ip })),
+                AuditEvent::new(
+                    AuditEventTypes::auth::Login,
+                    AuditActor::User(user.id),
+                    Some(json!({ "client_ip": client_ip })),
+                ),
             )
             .await?;
 
@@ -452,8 +459,8 @@ impl AuthService {
                 AuditEvent::new(
                     AuditEventTypes::user::UpdateNickname,
                     AuditActor::User(user_id),
-                )
-                .with_detail(json!({"new_nickname": nickname})),
+                    Some(json!({"new_nickname": nickname})),
+                ),
             )
             .await?;
             Ok::<_, AuthError>(())
@@ -493,8 +500,8 @@ impl AuthService {
                 AuditEvent::new(
                     AuditEventTypes::user::UpdateAvatar,
                     AuditActor::User(user_id),
-                )
-                .with_detail(json!({"avatar_key": avatar_key})),
+                    Some(json!({"avatar_key": avatar_key})),
+                ),
             )
             .await?;
 

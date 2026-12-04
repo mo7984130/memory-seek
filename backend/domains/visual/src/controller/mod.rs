@@ -31,6 +31,14 @@ impl From<VisualError> for WebError {
         match value {
             VisualError::Internal(error) => error.into(),
             VisualError::VisualNotExist(_) => WebError::not_found(value.to_string()),
+            VisualError::UploadBusy => WebError::too_many_requests(value.to_string()),
+            VisualError::UnsupportedMeidaType => {
+                WebError::unsupported_media_type(value.to_string())
+            }
+            VisualError::MediaValidateFail(_) => WebError::bad_request(value.to_string()),
+            VisualError::FileTooLarge => WebError::payload_too_large(value.to_string()),
+            VisualError::FileEmpty => WebError::bad_request(value.to_string()),
+            VisualError::VisualExist(_) => WebError::conflict(value.to_string()),
         }
     }
 }

@@ -1162,6 +1162,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake3"
+version = "1.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
+dependencies = [
+ "arrayvec",
+ "cc",
+ "cfg-if",
+ "constant_time_eq",
+ "cpufeatures 0.3.1",
+]
+
+[[package]]
 name = "block"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1498,11 +1511,16 @@ dependencies = [
  "auth",
  "clap",
  "common-core",
+ "futures-util",
  "rpassword",
+ "sea-orm",
  "server",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
  "type-auth",
+ "type-core",
+ "visual",
 ]
 
 [[package]]
@@ -1758,6 +1776,15 @@ name = "constant"
 version = "0.6.0"
 dependencies = [
  "type-core",
+]
+
+[[package]]
+name = "constant_time_eq"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
 ]
 
 [[package]]
@@ -9624,18 +9651,28 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "visual"
 version = "0.16.1"
 dependencies = [
+ "audit",
  "axum",
+ "blake3",
+ "bytes",
  "common-core",
  "common-crypto",
+ "common-db",
  "common-web",
  "constant",
  "deadpool-redis",
+ "futures-util",
+ "media_validator",
  "multi-level-cache",
+ "s3-client",
  "sea-orm",
+ "serde_json",
  "thiserror 2.0.21",
+ "tokio",
  "tracing",
  "type-core",
  "type-visual",
+ "uuid",
 ]
 
 [[package]]

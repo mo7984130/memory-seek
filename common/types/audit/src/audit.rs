@@ -54,13 +54,13 @@ pub struct AuditEvent {
     pub occurred_at: DateTime,
 }
 impl AuditEvent {
-    pub fn new(event_type: impl Into<String>, actor: AuditActor) -> Self {
+    pub fn new(event_type: impl Into<String>, actor: AuditActor, detail: Option<Value>) -> Self {
         Self {
             event_type: event_type.into(),
             actor,
             target_type: None,
             target_id: None,
-            detail: None,
+            detail,
             occurred_at: time::now(),
         }
     }

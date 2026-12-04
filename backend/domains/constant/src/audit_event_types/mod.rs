@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod user;
+pub mod visual;
 
 pub(crate) mod macros {
     macro_rules! audit_event_types {

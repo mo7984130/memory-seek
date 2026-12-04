@@ -14,6 +14,8 @@ pub enum WebError {
     TooManyRequests(Cow<'static, str>),
     NotFound(Cow<'static, str>),
     Unauthorized(Cow<'static, str>),
+    UnsupportedMediaType(Cow<'static, str>),
+    PayloadTooLarge(Cow<'static, str>),
     InternalServerError,
 }
 
@@ -24,6 +26,8 @@ impl Display for WebError {
             | Self::Conflict(msg)
             | Self::TooManyRequests(msg)
             | Self::NotFound(msg)
+            | Self::UnsupportedMediaType(msg)
+            | Self::PayloadTooLarge(msg)
             | Self::Unauthorized(msg) => f.write_str(msg),
             Self::InternalServerError => f.write_str("服务器内部错误"),
         }
@@ -48,6 +52,14 @@ impl WebError {
 
     pub fn unauthorized(context: impl Into<Cow<'static, str>>) -> Self {
         Self::Unauthorized(context.into())
+    }
+
+    pub fn unsupported_media_type(context: impl Into<Cow<'static, str>>) -> Self {
+        Self::UnsupportedMediaType(context.into())
+    }
+
+    pub fn payload_too_large(context: impl Into<Cow<'static, str>>) -> Self {
+        Self::PayloadTooLarge(context.into())
     }
 }
 

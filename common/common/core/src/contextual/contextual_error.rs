@@ -46,6 +46,8 @@ pub enum Reason {
     EmailSendFail,
     // Oss
     OssError,
+    // Axum
+    AxumError,
     // 加密（只用于内部数据）
     EncryptFail,
     // 序列化 (只用于内部数据)

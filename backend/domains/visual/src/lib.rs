@@ -1,7 +1,7 @@
-pub(crate) mod error;
+pub mod error;
 pub(crate) mod mapper;
 pub(crate) mod repo;
-pub(crate) mod service;
+pub mod service;
 pub mod state;
 
 #[cfg(feature = "controller")]

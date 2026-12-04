@@ -1,7 +1,8 @@
 use common_core::contextual::ContextualResult;
 use common_core::ext::result::ToOkExt;
-use common_core::time::DateTime;
+use common_core::time::{DateTime, now};
 use common_crypto::token_cipher::TokenCipher;
+use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::prelude::*;
 use sea_orm::{ActiveModelBehavior, DeriveEntityModel, DeriveRelation, EnumIter};
 use serde::{Deserialize, Serialize};
@@ -20,9 +21,6 @@ pub struct Model {
 
     /// 上传者ID
     pub owner_id: UserId,
-
-    /// 名称
-    pub name: String,
 
     /// 文件大小(字节)
     pub size: i64,
@@ -66,7 +64,6 @@ impl ActiveModelBehavior for ActiveModel {}
 pub struct VisualRecord {
     pub id: VisualId,
     pub owner_id: UserId,
-    pub name: String,
     pub size: u64,
     pub width: u32,
     pub height: u32,
@@ -85,7 +82,6 @@ impl From<Model> for VisualRecord {
         Self {
             id: value.id,
             owner_id: value.owner_id,
-            name: value.name,
             size: value.size as u64,
             width: value.width as u32,
             height: value.height as u32,
@@ -112,7 +108,6 @@ impl VisualView {
         Self {
             id: record.id,
             owner_id: record.owner_id,
-            name: record.name,
             width: record.width,
             height: record.height,
             size: record.size,
@@ -123,5 +118,35 @@ impl VisualView {
             tokens,
         }
         .to_ok()
+    }
+}
+
+pub struct NewVisual {
+    pub owner_id: UserId,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+    pub kind: VisualKind,
+    pub duration_ms: u64,
+    pub hash: String,
+    pub file_id: String,
+}
+impl Into<ActiveModel> for NewVisual {
+    fn into(self) -> ActiveModel {
+        ActiveModel {
+            owner_id: Set(self.owner_id),
+            size: Set(self.size as i64),
+            width: Set(self.width as i32),
+            height: Set(self.height as i32),
+            duration_ms: Set(self.duration_ms as i64),
+            kind: Set(self.kind),
+            hash: Set(self.hash),
+            file_id: Set(self.file_id),
+            id: NotSet,
+            like_count: Set(0),
+            comment_count: Set(0),
+            updated_at: Set(now()),
+            created_at: Set(now()),
+        }
     }
 }

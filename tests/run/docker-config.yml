@@ -22,3 +22,5 @@ s3_client:
   region: "us-east-1"
   # rustfs 需 path-style 寻址(否则客户端按 virtual-host 拼接 bucket 子域)
   force_path_style: true
+dirs:
+  data_dir: "./data"

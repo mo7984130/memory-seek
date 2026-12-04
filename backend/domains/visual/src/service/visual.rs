@@ -1,12 +1,25 @@
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
-use crate::error::{Result, VisualError};
-use common_core::contextual::ContextualError;
+use crate::{
+    error::{Result, VisualError},
+    mapper,
+};
+use audit::{AuditEvent, recorder::AuditRecorder};
+use blake3::Hasher;
+use bytes::Bytes;
+use common_core::contextual::{ContextualError, ext::IntoContextualExt};
+use common_db::db_transaction;
+use constant::AuditEventTypes;
+use futures_util::{Stream, StreamExt};
+use media_validator::{MediaKind, MediaValidator};
+use serde_json::json;
+use tokio::{fs::File, io::AsyncWriteExt};
 use type_core::{UserId, VisualId};
-use type_visual::model::visual::VisualView;
+use type_visual::{entity::viusal::NewVisual, model::visual::VisualView};
 
 use crate::state::VisualState;
 
+/// 获取影像信息
 #[tracing::instrument(
     skip_all,
     fields(user_id = %user_id, visual_id = %visual_id)
@@ -45,4 +58,122 @@ async fn load_visuals_info(
         .collect::<std::result::Result<Vec<_>, ContextualError>>()?;
 
     Ok(views)
+}
+
+/// 上传影像
+#[tracing::instrument(
+    skip_all,
+    fields(user_id = %user_id)
+)]
+pub async fn upload_visual(
+    state: &VisualState,
+    user_id: UserId,
+    stream: impl Stream<Item = std::result::Result<Bytes, VisualError>>,
+) -> Result<VisualView> {
+    let stream = std::pin::pin!(stream);
+    let mut stream = stream;
+
+    // 并发控制
+    let _permit = state
+        .upload_semaphore
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| VisualError::UploadBusy)?;
+
+    // 流式落盘文件
+    let file_path = state
+        .data_dir
+        .join(uuid::Uuid::new_v4().simple().to_string());
+    let mut file = File::create(&file_path).await.into_contextual()?;
+    // 边写盘边计算Hash
+    let mut hasher = Hasher::new();
+    let mut total: u64 = 0;
+    let mut limit: Option<u64> = None;
+
+    // 用于读取 chunk头, 嗅探文件
+    let mut is_first_chunk = true;
+
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+
+        if is_first_chunk {
+            is_first_chunk = false;
+            let kind = MediaValidator::sniff(&chunk).ok_or(VisualError::UnsupportedMeidaType)?;
+            limit = Some(kind.limit());
+        }
+
+        total += chunk.len() as u64;
+        if limit.is_some_and(|limit| total > limit) {
+            return Err(VisualError::FileTooLarge);
+        }
+
+        hasher.update(&chunk);
+        file.write_all(&chunk).await.into_contextual()?;
+    }
+
+    if total == 0 {
+        return Err(VisualError::FileEmpty);
+    }
+    let hash = hasher.finalize().to_hex().to_string();
+
+    do_upload(&state, user_id, &file_path, hash).await
+}
+
+async fn do_upload(
+    state: &VisualState,
+    user_id: UserId,
+    file_path: &Path,
+    hash: String,
+) -> Result<VisualView> {
+    // 效验文件
+    let metadata = MediaValidator::validate_file_by_path(file_path)
+        .map_err(|err| VisualError::MediaValidateFail(err.to_string()))?;
+    // 去重
+    if let Some(id) = mapper::visual::exists_by_hash(&state.db, &hash).await? {
+        return Err(VisualError::VisualExist(id));
+    }
+    // 更新数据库
+    let file_id = format!("/visual/{}", uuid::Uuid::now_v7().simple().to_string());
+    let new_visual = NewVisual {
+        owner_id: user_id,
+        size: metadata.size,
+        width: metadata.width,
+        height: metadata.height,
+        kind: match metadata.kind {
+            MediaKind::Image(_) => type_visual::visual_kind::VisualKind::Image,
+            MediaKind::Video(_) => type_visual::visual_kind::VisualKind::Video,
+        },
+        duration_ms: metadata.duration_ms.unwrap_or(0),
+        hash,
+        file_id: file_id.clone(),
+    };
+    let record = db_transaction!(&state.db, |txn| {
+        // 插入
+        let record = mapper::visual::insert_visual(txn, new_visual).await?;
+        AuditRecorder::append(
+            txn,
+            AuditEvent::new(
+                AuditEventTypes::visual::visual::Upload,
+                audit::AuditActor::User(user_id),
+                Some(json!({"visual_id": &record.id})),
+            ),
+        )
+        .await?;
+
+        Ok::<_, VisualError>(record)
+    })
+    .await?;
+    // 上传文件
+    state
+        .s3_client
+        .upload_file(file_id, file_path, metadata.kind.mime_type())
+        .await
+        .into_contextual()?;
+
+    Ok(VisualView::from_record(
+        record,
+        user_id,
+        false,
+        &state.token_cipher,
+    )?)
 }

@@ -6,15 +6,21 @@ license.workspace = true
 
 [dependencies]
 common-core.workspace = true
-server = { workspace = true, features = ["db"] }
+server = { workspace = true, features = ["db", "redis", "multi_level_cache", "token_cipher", "s3_client"] }
 auth.workspace = true
+visual.workspace = true
+type-core.workspace = true
 type-auth.workspace = true
 
 # 异步运行时
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-util.workspace = true
+futures-util.workspace = true
 # 错误定义
 thiserror.workspace = true
 # cli
 clap = { workspace = true, features = ["derive"] }
 # 终端密码输入
 rpassword.workspace = true
+# ORM
+sea-orm.workspace = true

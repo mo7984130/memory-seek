@@ -52,6 +52,14 @@ pub enum MediaKind {
     Image(ImageMediaKind),
     Video(VideoMediaKind),
 }
+impl MediaKind {
+    pub fn limit(&self) -> u64 {
+        match self {
+            Self::Image(_) => IMAGE_MAX_SIZE,
+            Self::Video(_) => VIDEO_MAX_SIZE,
+        }
+    }
+}
 
 impl MediaKind {
     pub const JPEG: Self = Self::Image(ImageMediaKind {
@@ -186,8 +194,12 @@ impl MediaValidator {
         }
     }
 
-    pub fn validate_file(file_path: &Path) -> Result<MediaMetadata> {
+    pub fn validate_file_by_path(file_path: &Path) -> Result<MediaMetadata> {
         let file = File::open(file_path)?;
+        Self::validate_file(&file)
+    }
+
+    pub fn validate_file(file: &File) -> Result<MediaMetadata> {
         let size = file.metadata()?.len();
         if size == 0 {
             return Err(Error::EmptyFile);

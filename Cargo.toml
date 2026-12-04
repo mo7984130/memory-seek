@@ -115,6 +115,10 @@ short-uuid = "0.2.1"
 futures = "0.3.34"
 # 多线程哈希表
 dashmap = "6.2.1"
+# 异步工具
+futures-util = "0.3.34"
+# 哈希
+blake3 = "1.8.9"
 
 # 邮件
 lettre = "0.11.23"

@@ -1,6 +1,5 @@
-use crate::{command::admin::auth::AdminCreateArgs, error::CliError};
+use crate::{command::admin::auth::AdminCreateArgs, error::CliError, state::CliState};
 use clap::Subcommand;
-use server::state::AppState;
 
 mod auth;
 
@@ -12,7 +11,7 @@ pub enum AdminCommand {
 }
 
 impl AdminCommand {
-    pub async fn exec(self, state: &AppState) -> Result<(), CliError> {
+    pub async fn exec(self, state: &CliState) -> Result<(), CliError> {
         match self {
             Self::Create(args) => args.exec(state).await,
         }

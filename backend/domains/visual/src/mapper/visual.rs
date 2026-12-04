@@ -1,8 +1,10 @@
 use crate::error::Result;
 use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt};
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect,
+};
 use type_core::VisualId;
-use type_visual::entity::viusal::{Column, Entity, VisualRecord};
+use type_visual::entity::viusal::{ActiveModel, Column, Entity, NewVisual, VisualRecord};
 
 pub async fn query_by_ids(
     db: &impl ConnectionTrait,
@@ -16,5 +18,27 @@ pub async fn query_by_ids(
         .into_iter()
         .map(VisualRecord::from)
         .collect::<Vec<_>>()
+        .to_ok()
+}
+
+pub async fn exists_by_hash(db: &impl ConnectionTrait, hash: &str) -> Result<Option<VisualId>> {
+    Entity::find()
+        .filter(Column::Hash.eq(hash))
+        .select_only()
+        .column(Column::Id)
+        .into_tuple::<VisualId>()
+        .one(db)
+        .await
+        .into_contextual()?
+        .to_ok()
+}
+
+pub async fn insert_visual(db: &impl ConnectionTrait, visual: NewVisual) -> Result<VisualRecord> {
+    let model: ActiveModel = visual.into();
+    model
+        .insert(db)
+        .await
+        .into_contextual()
+        .map(VisualRecord::from)?
         .to_ok()
 }

@@ -8,6 +8,24 @@ pub enum VisualError {
 
     #[error("影像不存在: {0}")]
     VisualNotExist(VisualId),
+
+    #[error("上传服务繁忙, 稍后再试")]
+    UploadBusy,
+
+    #[error("不支持的文件类型")]
+    UnsupportedMeidaType,
+
+    #[error("文件过大")]
+    FileTooLarge,
+
+    #[error("文件为空")]
+    FileEmpty,
+
+    #[error("文件效验错误: {0}")]
+    MediaValidateFail(String),
+
+    #[error("影像已经存在, ID为 {0}")]
+    VisualExist(VisualId),
 }
 
 pub type Result<T> = std::result::Result<T, VisualError>;
