@@ -131,17 +131,17 @@ pub struct NewVisual {
     pub hash: String,
     pub file_id: String,
 }
-impl Into<ActiveModel> for NewVisual {
-    fn into(self) -> ActiveModel {
+impl From<NewVisual> for ActiveModel {
+    fn from(val: NewVisual) -> Self {
         ActiveModel {
-            owner_id: Set(self.owner_id),
-            size: Set(self.size as i64),
-            width: Set(self.width as i32),
-            height: Set(self.height as i32),
-            duration_ms: Set(self.duration_ms as i64),
-            kind: Set(self.kind),
-            hash: Set(self.hash),
-            file_id: Set(self.file_id),
+            owner_id: Set(val.owner_id),
+            size: Set(val.size as i64),
+            width: Set(val.width as i32),
+            height: Set(val.height as i32),
+            duration_ms: Set(val.duration_ms as i64),
+            kind: Set(val.kind),
+            hash: Set(val.hash),
+            file_id: Set(val.file_id),
             id: NotSet,
             like_count: Set(0),
             comment_count: Set(0),

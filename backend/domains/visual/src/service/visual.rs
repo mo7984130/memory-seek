@@ -116,7 +116,7 @@ pub async fn upload_visual(
     }
     let hash = hasher.finalize().to_hex().to_string();
 
-    do_upload(&state, user_id, &file_path, hash).await
+    do_upload(state, user_id, &file_path, hash).await
 }
 
 async fn do_upload(
@@ -133,7 +133,7 @@ async fn do_upload(
         return Err(VisualError::VisualExist(id));
     }
     // 更新数据库
-    let file_id = format!("/visual/{}", uuid::Uuid::now_v7().simple().to_string());
+    let file_id = format!("/visual/{}", uuid::Uuid::now_v7().simple());
     let new_visual = NewVisual {
         owner_id: user_id,
         size: metadata.size,

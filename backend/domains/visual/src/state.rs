@@ -27,7 +27,7 @@ impl FromRegistry for VisualState {
     ) -> Result<Self, common_core::contextual::ContextualError> {
         let redis: Pool = registry.get_dep("Visual", "Redis")?;
         let cache_config: CacheConfig = registry.get_dep("Visual", "CacheConfig")?;
-        let visual_repo = VisualRepo::new(redis.clone(), cache_config.clone());
+        let visual_repo = VisualRepo::new(redis.clone(), cache_config);
 
         let upload_semaphore = Arc::new(Semaphore::new(
             thread::available_parallelism()

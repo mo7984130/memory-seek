@@ -1,6 +1,7 @@
 use crate::{command::visual::visual::UploadParam, error::CliError, state::CliState};
 use clap::Subcommand;
 
+#[allow(clippy::module_inception)]
 mod visual;
 
 #[derive(Subcommand)]
