@@ -1,13 +1,15 @@
 use std::{
-    fmt,
-    pin::Pin,
+    sync::Arc,
     task::{Context, Poll},
 };
 
+use bytes::Bytes;
+use common_core::ext::result::ToOkExt;
 use http_body::{Frame, SizeHint};
-use http_body_util::BodyExt;
 
 use crate::transport::TransportError;
+use http_body_util::BodyExt;
+use std::pin::Pin;
 
 pub enum Body {
     Empty,
@@ -15,6 +17,19 @@ pub enum Body {
     Stream(
         Pin<Box<dyn http_body::Body<Data = bytes::Bytes, Error = TransportError> + Send + 'static>>,
     ),
+}
+impl From<Body> for reqwest::Body {
+    fn from(body: Body) -> Self {
+        match body {
+            Body::Empty => reqwest::Body::from(""),
+            Body::Bytes(None) => reqwest::Body::from(""),
+            Body::Bytes(Some(b)) => reqwest::Body::from(b),
+            Body::Stream(stream_body) => {
+                let data_stream = stream_body.into_data_stream();
+                reqwest::Body::wrap_stream(data_stream)
+            }
+        }
+    }
 }
 
 impl Body {
@@ -24,7 +39,7 @@ impl Body {
     }
 
     #[inline]
-    pub fn from_bytes(bytes: impl Into<bytes::Bytes>) -> Self {
+    pub fn bytes(bytes: impl Into<bytes::Bytes>) -> Self {
         Self::Bytes(Some(bytes.into()))
     }
 
@@ -41,19 +56,6 @@ impl Body {
     /// 流式响应体会被全量缓冲,大响应或事件流请改用逐帧读取。
     pub async fn collect(self) -> Result<bytes::Bytes, TransportError> {
         Ok(BodyExt::collect(self).await?.to_bytes())
-    }
-}
-
-impl fmt::Debug for Body {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Body::Empty => f.write_str("Body::Empty"),
-            Body::Bytes(bytes) => f
-                .debug_tuple("Body::Bytes")
-                .field(&bytes.as_ref().map(|bytes| bytes.len()))
-                .finish(),
-            Body::Stream(_) => f.write_str("Body::Stream"),
-        }
     }
 }
 
@@ -88,5 +90,41 @@ impl http_body::Body for Body {
             }
             Body::Stream(body) => body.size_hint(),
         }
+    }
+}
+
+pub type StreamFactory = Arc<
+    dyn Fn() -> Pin<
+            Box<
+                dyn Future<
+                        Output = Result<
+                            Pin<
+                                Box<
+                                    dyn http_body::Body<Data = Bytes, Error = TransportError>
+                                        + Send,
+                                >,
+                            >,
+                            TransportError,
+                        >,
+                    > + Send,
+            >,
+        > + Send
+        + Sync,
+>;
+
+#[derive(Clone)]
+pub enum ReqBody {
+    Empty,
+    Bytes(bytes::Bytes),
+    Stream(StreamFactory),
+}
+impl ReqBody {
+    pub async fn into_body(self) -> Result<Body, TransportError> {
+        match self {
+            ReqBody::Empty => Body::Empty,
+            ReqBody::Bytes(b) => Body::Bytes(Some(b)),
+            ReqBody::Stream(fac) => Body::Stream((fac)().await?),
+        }
+        .to_ok()
     }
 }

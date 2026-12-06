@@ -4,7 +4,7 @@ use std::{
     task::{Context, Poll},
 };
 
-use api::transport::{Transport, TransportError, impls::ReqwestTransport};
+use api::transport::{ReqBody, Transport, TransportError, impls::ReqwestTransport};
 use bytes::Bytes;
 use http_body::{Frame, SizeHint};
 use tokio::runtime::{Handle, Runtime};
@@ -76,7 +76,7 @@ impl TokioRuntimeTransport {
 impl Transport for TokioRuntimeTransport {
     async fn send(
         &self,
-        request: api::http::Request<Bytes>,
+        request: api::http::Request<ReqBody>,
     ) -> Result<api::http::Response<api::transport::Body>, api::transport::TransportError> {
         let inner = self.inner.clone();
 

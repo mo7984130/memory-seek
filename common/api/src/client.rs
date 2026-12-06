@@ -1,6 +1,10 @@
 use std::{borrow::Cow, sync::Arc};
 
-use crate::{Result, error::ApiError, transport::Body};
+use crate::{
+    Result,
+    error::ApiError,
+    transport::{Body, ReqBody, StreamFactory},
+};
 use bytes::Bytes;
 use common_core::{
     ext::result::ToOkExt,
@@ -76,11 +80,25 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
     ) -> Result<Res> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::GET)
-            .body(Bytes::new())?;
+        let uri = uri.into();
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::GET)
+                .body(ReqBody::Empty)?
+                .to_ok()
+        };
         Self::parse_envelope(self.exec(req).await?).await
+    }
+
+    pub async fn get_stream(&self, uri: impl Into<Cow<'static, str>>) -> Result<Response<Body>> {
+        let uri = uri.into();
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::GET)
+                .body(ReqBody::Empty)?
+                .to_ok()
+        };
+        self.exec(req).await
     }
 
     pub async fn post<Req: Send + Sync + Serialize, Res: Send + Sync + DeserializeOwned>(
@@ -88,10 +106,28 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         uri: impl Into<Cow<'static, str>>,
         body: Req,
     ) -> Result<Res> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::POST)
-            .body(Self::serialize(&body)?)?;
+        let uri = uri.into();
+        let data = Self::serialize(&body)?;
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::POST)
+                .body(ReqBody::Bytes(data.clone()))?
+                .to_ok()
+        };
+        Self::parse_envelope(self.exec(req).await?).await
+    }
+
+    pub async fn post_empty<Res: Send + Sync + DeserializeOwned>(
+        &self,
+        uri: impl Into<Cow<'static, str>>,
+    ) -> Result<Res> {
+        let uri = uri.into();
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::POST)
+                .body(ReqBody::Empty)?
+                .to_ok()
+        };
         Self::parse_envelope(self.exec(req).await?).await
     }
 
@@ -100,21 +136,29 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         uri: impl Into<Cow<'static, str>>,
         body: Bytes,
     ) -> Result<Res> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::POST)
-            .body(body)?;
+        let uri = uri.into();
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::POST)
+                .body(ReqBody::Bytes(body.clone()))?
+                .to_ok()
+        };
         Self::parse_envelope(self.exec(req).await?).await
     }
 
-    pub async fn post_empty<Res: Send + Sync + DeserializeOwned>(
+    pub async fn post_stream<Res: Send + Sync + DeserializeOwned>(
         &self,
         uri: impl Into<Cow<'static, str>>,
+        stream: StreamFactory,
     ) -> Result<Res> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::POST)
-            .body(Bytes::new())?;
+        let uri = uri.into();
+        let body = ReqBody::Stream(stream);
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::POST)
+                .body(body.clone())?
+                .to_ok()
+        };
         Self::parse_envelope(self.exec(req).await?).await
     }
 
@@ -126,33 +170,14 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         let req = self
             .request_builder(&uri.into())
             .method(Method::POST)
-            .body(Self::serialize(&body)?)?;
+            .body(ReqBody::Bytes(Self::serialize(&body)?))?;
         Self::parse_envelope(self.exec_no_auth(req).await?).await
     }
 
-    /// 发起 GET 流式请求,响应体边到达边处理。
-    pub async fn get_stream(&self, uri: impl Into<Cow<'static, str>>) -> Result<Response<Body>> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::GET)
-            .body(Bytes::new())?;
-        self.exec(req).await
-    }
-
-    /// 发起 POST 流式请求,响应体边到达边处理。
-    pub async fn post_stream<Req: Send + Sync + Serialize>(
+    async fn exec(
         &self,
-        uri: impl Into<Cow<'static, str>>,
-        body: Req,
+        mut req_builder: impl FnMut() -> Result<Request<ReqBody>>,
     ) -> Result<Response<Body>> {
-        let req = self
-            .request_builder(&uri.into())
-            .method(Method::POST)
-            .body(Self::serialize(&body)?)?;
-        self.exec(req).await
-    }
-
-    async fn exec(&self, mut req: Request<Bytes>) -> Result<Response<Body>> {
         let user_id = self.inner.storage.user_id()?.ok_or_else(|| {
             self.notify_unauth();
             ApiError::NotLoggedIn
@@ -166,9 +191,11 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             self.notify_unauth();
             ApiError::NotLoggedIn
         })?;
+
+        let mut req = req_builder()?;
         Self::set_auth(&mut req, user_id, &access_token)?;
 
-        let resp = self.inner.transport.send(req.clone()).await?;
+        let resp = self.inner.transport.send(req).await?;
 
         if resp.status() == StatusCode::UNAUTHORIZED {
             let access_token = self
@@ -178,6 +205,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
                     self.notify_unauth();
                     ApiError::NotLoggedIn
                 })?;
+            let mut req = req_builder()?;
             Self::set_auth(&mut req, user_id, &access_token)?;
             let resp = self.inner.transport.send(req).await?;
             if resp.status() == StatusCode::UNAUTHORIZED {
@@ -191,7 +219,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     }
 
     /// 写入认证头。
-    fn set_auth(req: &mut Request<Bytes>, user_id: UserId, access_token: &str) -> Result<()> {
+    fn set_auth(req: &mut Request<ReqBody>, user_id: UserId, access_token: &str) -> Result<()> {
         req.headers_mut().insert(
             header::AUTHORIZATION,
             HeaderValue::from_str(&format!("Bearer {user_id} {access_token}"))?,
@@ -200,7 +228,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         Ok(())
     }
 
-    async fn exec_no_auth(&self, req: Request<Bytes>) -> Result<Response<Body>> {
+    async fn exec_no_auth(&self, req: Request<ReqBody>) -> Result<Response<Body>> {
         Ok(self.inner.transport.send(req).await?)
     }
 
@@ -242,7 +270,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             .method(Method::POST)
             .header("X-User-Id", user_id.to_string())
             .header("X-Refresh-Token", refresh_token)
-            .body(Bytes::new())?;
+            .body(ReqBody::Empty)?;
         let resp = self.exec_no_auth(req).await?;
         if resp.status() == StatusCode::UNAUTHORIZED {
             self.inner.storage.clear()?;
@@ -273,12 +301,12 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     }
 
     #[inline]
-    fn deserialize<V: DeserializeOwned>(bytes: impl AsRef<[u8]>) -> Result<V> {
+    pub(crate) fn deserialize<V: DeserializeOwned>(bytes: impl AsRef<[u8]>) -> Result<V> {
         serde_json::from_slice::<V>(bytes.as_ref())?.to_ok()
     }
 
     #[inline]
-    fn serialize<V: Serialize + ?Sized>(value: &V) -> Result<Bytes> {
+    pub(crate) fn serialize<V: Serialize + ?Sized>(value: &V) -> Result<Bytes> {
         Ok(Bytes::from(serde_json::to_vec(value)?))
     }
 
@@ -288,7 +316,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             let body = resp.into_body().collect().await?;
             let msg = match Self::deserialize::<ErrR>(&body) {
                 Err(e) => {
-                    error!("序列化服务器相应失败, 降级: {:?}", e);
+                    error!("序列化服务器响应失败, 降级: {:?}", e);
                     String::from_utf8_lossy(&body).into_owned()
                 }
                 Ok(r) => r.msg,

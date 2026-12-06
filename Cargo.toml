@@ -93,6 +93,7 @@ derive_more = "2.1.1"
 tokio = "1.54.1"
 # 异步工具
 tokio-util = "0.7.20"
+tokio-stream = "0.1.19"
 # 配置文件
 config = "0.15.27"
 # Http相关类型

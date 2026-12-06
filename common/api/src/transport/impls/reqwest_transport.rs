@@ -1,10 +1,8 @@
+use http::Response;
+use http_body_util::BodyExt;
 use std::time::Duration;
 
-use bytes::Bytes;
-use http::{Request, Response};
-use http_body_util::BodyExt;
-
-use crate::transport::{Body, Transport, TransportError};
+use crate::transport::{Body, ReqBody, Transport, TransportError};
 
 /// 基于 [`reqwest`] 的传输实现。
 pub struct ReqwestTransport {
@@ -27,9 +25,7 @@ impl Default for ReqwestTransport {
     fn default() -> Self {
         Self {
             client: reqwest::Client::builder()
-                // 连接建立超时。
                 .connect_timeout(Duration::from_secs(10))
-                // 单次读取超时,不会中断长时间持续输出的流式响应。
                 .read_timeout(Duration::from_secs(60))
                 .build()
                 .expect("构建 reqwest Client 失败"),
@@ -38,18 +34,24 @@ impl Default for ReqwestTransport {
 }
 
 impl Transport for ReqwestTransport {
-    async fn send(&self, request: Request<Bytes>) -> Result<Response<Body>, TransportError> {
+    async fn send(
+        &self,
+        request: http::Request<ReqBody>,
+    ) -> Result<http::Response<Body>, TransportError> {
+        let (parts, body) = request.into_parts();
+        let body: Body = body.into_body().await?;
+        let body = reqwest::Body::from(body);
+        let request = http::Request::from_parts(parts, body);
+
         let request = reqwest::Request::try_from(request)?;
         let response = self.client.execute(request).await?;
 
-        // 转成 `http::Response<reqwest::Body>`:保留状态码、版本与响应头,
-        // 响应体保持流式,由调用方决定收集还是逐帧读取。
         let response: http::Response<reqwest::Body> = response.into();
         let (parts, body) = response.into_parts();
 
         Ok(Response::from_parts(
             parts,
-            Body::stream(body.map_err(TransportError::Io)),
+            Body::stream(body.map_err(TransportError::Reqwest)),
         ))
     }
 }

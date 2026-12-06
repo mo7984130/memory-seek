@@ -1,13 +1,40 @@
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use bytes::Bytes;
+
+use http_body::Frame;
 use type_core::VisualId;
 use type_visual::model::visual::VisualView;
 
 use crate::Result;
 use crate::client::ApiClient;
 use crate::storage::Storage;
-use crate::transport::Transport;
+use crate::transport::{StreamFactory, Transport, TransportError};
 
 impl<T: Transport, S: Storage> ApiClient<T, S> {
     pub async fn get_visual_info(&self, visual_id: VisualId) -> Result<VisualView> {
         self.get(format!("/visual/{}", visual_id)).await
+    }
+
+    pub async fn upload_visual(&self, path: impl Into<PathBuf>) -> Result<VisualView> {
+        let path = path.into();
+        let fac: StreamFactory = Arc::new(move || {
+            let path = path.clone();
+            Box::pin(async move {
+                let file = tokio::fs::File::open(&path).await?;
+                let stream = tokio_util::io::ReaderStream::new(file);
+                let body = http_body_util::StreamBody::new(tokio_stream::StreamExt::map(
+                    stream,
+                    |chunk| chunk.map(Frame::data).map_err(TransportError::from),
+                ));
+                Ok(Box::pin(body)
+                    as Pin<
+                        Box<dyn http_body::Body<Data = Bytes, Error = TransportError> + Send>,
+                    >)
+            })
+        });
+        self.post_stream("/visual", fac).await
     }
 }

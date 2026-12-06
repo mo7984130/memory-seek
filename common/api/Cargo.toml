@@ -23,6 +23,8 @@ thiserror.workspace = true
 serde.workspace = true
 # 异步运行时
 tokio.workspace = true
+tokio-util.workspace = true
+tokio-stream.workspace = true
 # 效验
 validator.workspace = true
 # 日志
@@ -32,4 +34,5 @@ tracing.workspace = true
 serde_json.workspace = true
 
 # 网络请求
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+futures-util.workspace = true
