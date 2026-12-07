@@ -1,6 +1,7 @@
 use common_core::time::DateTime;
 use serde::{Deserialize, Serialize};
 use type_core::{UserId, VisualId, viusal::VisualTokenStr};
+use validator::Validate;
 
 use crate::visual_kind::VisualKind;
 
@@ -27,4 +28,10 @@ pub struct VisualView {
 }
 fn is_zero(num: &u64) -> bool {
     *num == 0
+}
+
+#[derive(Serialize, Deserialize, Validate)]
+pub struct ExistsByHashesParam {
+    #[validate(length(min = 1, max = 1024, message = "哈希值数量在 1 - 1024 之间"))]
+    pub hashes: Vec<String>,
 }

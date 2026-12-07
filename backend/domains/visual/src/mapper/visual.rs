@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::error::Result;
 use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt};
 use sea_orm::{
@@ -30,6 +32,23 @@ pub async fn exists_by_hash(db: &impl ConnectionTrait, hash: &str) -> Result<Opt
         .one(db)
         .await
         .into_contextual()?
+        .to_ok()
+}
+
+pub async fn exists_by_hashes(
+    db: &impl ConnectionTrait,
+    hashes: &[String],
+) -> Result<HashSet<String>> {
+    Entity::find()
+        .filter(Column::Hash.is_in(hashes.iter().map(|s| s.as_str())))
+        .select_only()
+        .column(Column::Hash)
+        .into_tuple::<String>()
+        .all(db)
+        .await
+        .into_contextual()?
+        .into_iter()
+        .collect::<HashSet<_>>()
         .to_ok()
 }
 

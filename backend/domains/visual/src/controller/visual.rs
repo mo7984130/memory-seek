@@ -1,7 +1,7 @@
 use common_core::{contextual::ContextualError, types::R};
 use common_web::{
     ext::ToROkExt,
-    extractors::{AuthUser, ValidatedPath},
+    extractors::{AuthUser, ValidatedJson, ValidatedPath},
     web_error::Result,
 };
 use futures_util::StreamExt;
@@ -14,7 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use common_web::controller_router::ControllerRouter;
-use type_visual::model::visual::VisualView;
+use type_visual::model::visual::{ExistsByHashesParam, VisualView};
 
 use crate::{
     error::VisualError,
@@ -31,6 +31,7 @@ impl ControllerRouter for Controller {
         axum::Router::new()
             .route("/", post(upload_visual))
             .route("/{visual_id}", get(get_visual_info))
+            .route("/exists-by-hashes", post(exists_by_hashes))
     }
 
     fn public_routes() -> axum::Router<std::sync::Arc<Self::State>> {
@@ -59,4 +60,14 @@ async fn upload_visual(
 
     let view = service::visual::upload_visual(&state, user_id, stream).await?;
     Ok(R::ok(view))
+}
+
+async fn exists_by_hashes(
+    State(state): State<Arc<VisualState>>,
+    AuthUser(user_id): AuthUser,
+    ValidatedJson(req): ValidatedJson<ExistsByHashesParam>,
+) -> Result<R<Vec<bool>>> {
+    service::visual::exists_by_hashes(&state, user_id, req)
+        .await?
+        .to_r_ok()
 }

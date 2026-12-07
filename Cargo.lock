@@ -278,6 +278,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 name = "api"
 version = "0.12.0"
 dependencies = [
+ "blake3",
  "bytes",
  "common-core",
  "futures-util",
@@ -2450,6 +2451,7 @@ dependencies = [
  "tracing",
  "type-auth",
  "type-core",
+ "type-visual",
  "uuid",
 ]
 
@@ -9340,6 +9342,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "type-core",
+ "validator",
 ]
 
 [[package]]

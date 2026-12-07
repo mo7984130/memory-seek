@@ -6,7 +6,8 @@ use bytes::Bytes;
 
 use http_body::Frame;
 use type_core::VisualId;
-use type_visual::model::visual::VisualView;
+use type_visual::model::visual::{ExistsByHashesParam, VisualView};
+use validator::Validate;
 
 use crate::Result;
 use crate::client::ApiClient;
@@ -36,5 +37,15 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             })
         });
         self.post_stream("/visual", fac).await
+    }
+
+    pub async fn exists_by_hashes(&self, req: ExistsByHashesParam) -> Result<Vec<bool>> {
+        req.validate()?;
+
+        self.post("/visual/exists-by-hashes", req).await
+    }
+
+    pub fn hash(bytes: &[u8]) -> String {
+        blake3::hash(bytes).to_string()
     }
 }

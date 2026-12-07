@@ -15,7 +15,10 @@ use media_validator::{MediaKind, MediaValidator};
 use serde_json::json;
 use tokio::{fs::File, io::AsyncWriteExt};
 use type_core::{UserId, VisualId};
-use type_visual::{entity::viusal::NewVisual, model::visual::VisualView};
+use type_visual::{
+    entity::viusal::NewVisual,
+    model::visual::{ExistsByHashesParam, VisualView},
+};
 
 use crate::state::VisualState;
 
@@ -176,4 +179,25 @@ async fn do_upload(
         false,
         &state.token_cipher,
     )?)
+}
+
+/// 批量查询哈希是否存在
+#[tracing::instrument(
+    skip_all,
+    fields(user_id = %user_id)
+)]
+pub async fn exists_by_hashes(
+    state: &VisualState,
+    user_id: UserId,
+    req: ExistsByHashesParam,
+) -> Result<Vec<bool>> {
+    let exists_set = mapper::visual::exists_by_hashes(&state.db, &req.hashes).await?;
+
+    let exists = req
+        .hashes
+        .into_iter()
+        .map(|hash| exists_set.contains(&hash))
+        .collect::<Vec<_>>();
+
+    Ok(exists)
 }

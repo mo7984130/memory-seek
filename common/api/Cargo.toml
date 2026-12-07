@@ -32,6 +32,8 @@ tracing.workspace = true
 
 # 序列化
 serde_json.workspace = true
+# 哈希
+blake3.workspace = true
 
 # 网络请求
 reqwest = { workspace = true, features = ["stream"] }

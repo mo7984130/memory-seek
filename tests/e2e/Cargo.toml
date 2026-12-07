@@ -10,6 +10,7 @@ common-core.workspace = true
 api.workspace = true
 type-core.workspace = true
 type-auth.workspace = true
+type-visual.workspace = true
 server = { workspace = true, features = ["redis"] }
 constant.workspace = true
 
