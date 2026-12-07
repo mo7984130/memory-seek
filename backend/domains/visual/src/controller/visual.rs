@@ -1,4 +1,7 @@
-use common_core::{contextual::ContextualError, types::R};
+use common_core::{
+    contextual::ContextualError,
+    types::{CursorPage, R},
+};
 use common_web::{
     ext::ToROkExt,
     extractors::{AuthUser, ValidatedJson, ValidatedPath},
@@ -14,7 +17,9 @@ use axum::{
     routing::{get, post},
 };
 use common_web::controller_router::ControllerRouter;
-use type_visual::model::visual::{ExistsByHashesParam, VisualView};
+use type_visual::model::visual::{
+    ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView,
+};
 
 use crate::{
     error::VisualError,
@@ -30,6 +35,7 @@ impl ControllerRouter for Controller {
     fn protected_routes() -> axum::Router<std::sync::Arc<Self::State>> {
         axum::Router::new()
             .route("/", post(upload_visual))
+            .route("/", get(get_visual_list))
             .route("/{visual_id}", get(get_visual_info))
             .route("/exists-by-hashes", post(exists_by_hashes))
     }
@@ -68,6 +74,16 @@ async fn exists_by_hashes(
     ValidatedJson(req): ValidatedJson<ExistsByHashesParam>,
 ) -> Result<R<Vec<bool>>> {
     service::visual::exists_by_hashes(&state, user_id, req)
+        .await?
+        .to_r_ok()
+}
+
+async fn get_visual_list(
+    State(state): State<Arc<VisualState>>,
+    AuthUser(user_id): AuthUser,
+    ValidatedJson(req): ValidatedJson<GetVisualListParam>,
+) -> Result<R<CursorPage<VisualView, TimeVisualIdCursor>>> {
+    service::visual::get_visual_list(&state, user_id, req)
         .await?
         .to_r_ok()
 }

@@ -1,19 +1,30 @@
 use crate::{error::Result, mapper};
-use constant::RedisKeys;
+use common_core::{ext::result::ToOkExt, types::CursorPage};
+use constant::RedisKeys::{self, visual::CACHE_DEFAULT_VISUAL_LIST_IDS_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
+use sea_orm::ConnectionTrait;
 use type_core::{UserId, VisualId};
-use type_visual::entity::viusal::VisualRecord;
+use type_visual::{
+    entity::viusal::VisualRecord,
+    model::visual::{GetVisualListParam, TimeVisualIdCursor},
+};
 
-use crate::{error::VisualError, state::VisualState};
+use crate::error::VisualError;
 
 pub struct VisualRepo {
     pub cache_visual_info: MultiLevelCache<VisualRecord, VisualError>,
+    pub cache_default_visual_list:
+        MultiLevelCache<CursorPage<VisualRecord, TimeVisualIdCursor>, VisualError>,
 }
 impl VisualRepo {
     pub fn new(redis: Pool, cfg: CacheConfig) -> Self {
-        let cache_visual_info = MultiLevelCache::new(redis, cfg);
-        Self { cache_visual_info }
+        let cache_visual_info = MultiLevelCache::new(redis.clone(), cfg.clone());
+        let cache_default_visual_list = MultiLevelCache::new(redis, cfg);
+        Self {
+            cache_visual_info,
+            cache_default_visual_list,
+        }
     }
 }
 
@@ -27,7 +38,7 @@ impl VisualRepo {}
 impl VisualRepo {
     pub async fn load_visual_records(
         &self,
-        state: &VisualState,
+        db: &impl ConnectionTrait,
         _user_id: UserId,
         visual_ids: &[VisualId],
     ) -> Result<Vec<Option<VisualRecord>>> {
@@ -37,11 +48,29 @@ impl VisualRepo {
                 visual_ids,
                 |id| RedisKeys::visual::cache_visual_info(*id),
                 RedisKeys::visual::CACHE_VISUAL_INFO_TTL,
-                |miss_ids| async move { mapper::visual::query_by_ids(&state.db, &miss_ids).await },
+                |miss_ids| async move { mapper::visual::query_by_ids(db, &miss_ids).await },
                 |visual| visual.id,
             )
             .await?;
         Ok(visuals)
+    }
+
+    pub async fn get_default_visual_list(
+        &self,
+        db: &impl ConnectionTrait,
+        req: GetVisualListParam,
+    ) -> Result<CursorPage<VisualRecord, TimeVisualIdCursor>> {
+        self.cache_default_visual_list
+            .get_or_load(
+                &constant::RedisKeys::visual::cache_default_visual_list_ids(),
+                CACHE_DEFAULT_VISUAL_LIST_IDS_TTL,
+                || async move {
+                    mapper::visual::query_page(db, req.cursor, req.size)
+                        .await?
+                        .to_ok()
+                },
+            )
+            .await
     }
 }
 

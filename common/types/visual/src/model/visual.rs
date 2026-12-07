@@ -1,18 +1,18 @@
 use common_core::time::DateTime;
 use serde::{Deserialize, Serialize};
-use type_core::{UserId, VisualId, viusal::VisualTokenStr};
+use type_core::{UserId, VisualId, cursor::TimeIdCursor, viusal::VisualTokenStr};
 use validator::Validate;
 
 use crate::visual_kind::VisualKind;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct VisualTokens {
     pub thumbnail: VisualTokenStr,
     pub preview: VisualTokenStr,
     pub original: VisualTokenStr,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct VisualView {
     pub id: VisualId,
     pub owner_id: UserId,
@@ -34,4 +34,27 @@ fn is_zero(num: &u64) -> bool {
 pub struct ExistsByHashesParam {
     #[validate(length(min = 1, max = 1024, message = "哈希值数量在 1 - 1024 之间"))]
     pub hashes: Vec<String>,
+}
+
+pub type TimeVisualIdCursor = TimeIdCursor<VisualId>;
+pub const DEFAULT_VISUAL_LIST_SIZE: u64 = 64;
+#[derive(Serialize, Deserialize, Validate)]
+#[serde(default)]
+pub struct GetVisualListParam {
+    pub cursor: Option<TimeVisualIdCursor>,
+    #[validate(range(min = 1, max = 1024, message = "分页大小在 1 - 1024 之间"))]
+    pub size: u64,
+}
+impl Default for GetVisualListParam {
+    fn default() -> Self {
+        Self {
+            cursor: None,
+            size: DEFAULT_VISUAL_LIST_SIZE,
+        }
+    }
+}
+impl GetVisualListParam {
+    pub fn is_default(&self) -> bool {
+        self.cursor == None && self.size == DEFAULT_VISUAL_LIST_SIZE
+    }
 }

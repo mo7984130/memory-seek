@@ -12,7 +12,7 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     client.upload_visual(&img_path).await?;
 
     info!("获取影像信息");
-    client.get_visual_info(VisualId(1)).await?.debugln();
+    let info = client.get_visual_info(VisualId(1)).await?;
 
     info!("检查Hash");
     let hash = ApiClient::hash(&std::fs::read(img_path)?);
@@ -23,6 +23,11 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
             .pop()
             .unwrap()
     );
+
+    info!("获取影像列表");
+    let visuals = client.get_visual_list().await?;
+    assert_eq!(visuals[0], info);
+    visuals.debugln();
 
     Ok(())
 }

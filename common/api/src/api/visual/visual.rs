@@ -4,9 +4,12 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 
+use common_core::types::CursorPage;
 use http_body::Frame;
 use type_core::VisualId;
-use type_visual::model::visual::{ExistsByHashesParam, VisualView};
+use type_visual::model::visual::{
+    ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView,
+};
 use validator::Validate;
 
 use crate::Result;
@@ -47,5 +50,17 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
 
     pub fn hash(bytes: &[u8]) -> String {
         blake3::hash(bytes).to_string()
+    }
+
+    pub async fn get_visual_list(&self) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+        self.get("/visual").await
+    }
+
+    pub async fn query_visual_list(
+        &self,
+        req: GetVisualListParam,
+    ) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+        req.validate()?;
+        self.get_query("/visual", req).await
     }
 }

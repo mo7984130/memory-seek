@@ -7,7 +7,10 @@ use crate::{
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
 use bytes::Bytes;
-use common_core::contextual::{ContextualError, ext::IntoContextualExt};
+use common_core::{
+    contextual::{ContextualError, ext::IntoContextualExt},
+    types::CursorPage,
+};
 use common_db::db_transaction;
 use constant::AuditEventTypes;
 use futures_util::{Stream, StreamExt};
@@ -17,7 +20,7 @@ use tokio::{fs::File, io::AsyncWriteExt};
 use type_core::{UserId, VisualId};
 use type_visual::{
     entity::viusal::NewVisual,
-    model::visual::{ExistsByHashesParam, VisualView},
+    model::visual::{ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView},
 };
 
 use crate::state::VisualState;
@@ -49,7 +52,7 @@ async fn load_visuals_info(
 ) -> Result<Vec<VisualView>> {
     let visuals = state
         .visual_repo
-        .load_visual_records(&state, user_id, visual_ids)
+        .load_visual_records(&state.db, user_id, visual_ids)
         .await?;
     let views = visuals
         .into_iter()
@@ -200,4 +203,33 @@ pub async fn exists_by_hashes(
         .collect::<Vec<_>>();
 
     Ok(exists)
+}
+
+/// 获取影像列表
+#[tracing::instrument(
+    skip_all,
+    fields(user_id = %user_id)
+)]
+pub async fn get_visual_list(
+    state: &VisualState,
+    user_id: UserId,
+    req: GetVisualListParam,
+) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+    let page = if req.is_default() {
+        // 当是默认首页时, 使用缓存
+        state
+            .visual_repo
+            .get_default_visual_list(&state.db, req)
+            .await?
+    } else {
+        // 非默认首页时, 使用数据库
+        mapper::visual::query_page(&state.db, req.cursor, req.size).await?
+    };
+
+    // todo liked
+    let page = page.try_map_entity(|record| {
+        VisualView::from_record(record, user_id, false, &state.token_cipher)
+    })?;
+
+    Ok(page)
 }

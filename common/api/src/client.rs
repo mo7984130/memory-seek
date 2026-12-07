@@ -90,6 +90,22 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         Self::parse_envelope(self.exec(req).await?).await
     }
 
+    pub async fn get_query<Req: Send + Sync + Serialize, Res: Send + Sync + DeserializeOwned>(
+        &self,
+        uri: impl Into<Cow<'static, str>>,
+        body: Req,
+    ) -> Result<Res> {
+        let uri = uri.into();
+        let data = Self::serialize(&body)?;
+        let req = || {
+            self.request_builder(&uri)
+                .method(Method::GET)
+                .body(ReqBody::Bytes(data.clone()))?
+                .to_ok()
+        };
+        Self::parse_envelope(self.exec(req).await?).await
+    }
+
     pub async fn get_stream(&self, uri: impl Into<Cow<'static, str>>) -> Result<Response<Body>> {
         let uri = uri.into();
         let req = || {

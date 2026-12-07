@@ -9324,7 +9324,10 @@ dependencies = [
 name = "type-core"
 version = "0.2.0"
 dependencies = [
+ "base64 0.23.1",
+ "common-core",
  "derive_more",
+ "postcard",
  "sea-orm",
  "serde",
 ]
