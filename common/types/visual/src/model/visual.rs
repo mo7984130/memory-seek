@@ -55,6 +55,6 @@ impl Default for GetVisualListParam {
 }
 impl GetVisualListParam {
     pub fn is_default(&self) -> bool {
-        self.cursor == None && self.size == DEFAULT_VISUAL_LIST_SIZE
+        self.cursor.is_none() && self.size == DEFAULT_VISUAL_LIST_SIZE
     }
 }

@@ -78,13 +78,11 @@ pub async fn query_page(
 
     if let Some(cursor) = cursor.as_ref() {
         query = query.filter(
-            Condition::any()
-                .add(Column::CreatedAt.gt(cursor.time.clone()))
-                .add(
-                    Condition::all()
-                        .add(Column::CreatedAt.eq(cursor.time.clone()))
-                        .add(Column::Id.lt(cursor.id)),
-                ),
+            Condition::any().add(Column::CreatedAt.gt(cursor.time)).add(
+                Condition::all()
+                    .add(Column::CreatedAt.eq(cursor.time))
+                    .add(Column::Id.lt(cursor.id)),
+            ),
         );
     }
 
@@ -98,7 +96,7 @@ pub async fn query_page(
 
     CursorPage::from_oversize(records, size)
         .with_next_cursor(|last| TimeVisualIdCursor {
-            time: last.created_at.clone(),
+            time: last.created_at,
             id: last.id,
         })
         .to_ok()

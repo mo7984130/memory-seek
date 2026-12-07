@@ -19,7 +19,7 @@ pub struct VisualRepo {
 }
 impl VisualRepo {
     pub fn new(redis: Pool, cfg: CacheConfig) -> Self {
-        let cache_visual_info = MultiLevelCache::new(redis.clone(), cfg.clone());
+        let cache_visual_info = MultiLevelCache::new(redis.clone(), cfg);
         let cache_default_visual_list = MultiLevelCache::new(redis, cfg);
         Self {
             cache_visual_info,
