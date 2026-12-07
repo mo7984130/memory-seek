@@ -9,11 +9,13 @@ use common_web::{
 };
 use futures_util::StreamExt;
 use std::sync::Arc;
-use type_core::VisualId;
+use type_core::{VisualId, viusal::VisualTokenStr};
 
 use axum::{
     body::Body,
-    extract::State,
+    extract::{Path, State},
+    http::{StatusCode, header},
+    response::Response,
     routing::{get, post},
 };
 use common_web::controller_router::ControllerRouter;
@@ -41,7 +43,7 @@ impl ControllerRouter for Controller {
     }
 
     fn public_routes() -> axum::Router<std::sync::Arc<Self::State>> {
-        axum::Router::new()
+        axum::Router::new().route("/token/{token}", get(download))
     }
 }
 
@@ -86,4 +88,26 @@ async fn get_visual_list(
     service::visual::get_visual_list(&state, user_id, req)
         .await?
         .to_r_ok()
+}
+
+async fn download(
+    State(state): State<Arc<VisualState>>,
+    Path(token_str): Path<VisualTokenStr>,
+) -> Result<Response> {
+    let data = service::visual::download_visual(&state, token_str).await?;
+
+    let resp = match data {
+        crate::process::VisualDownloadData::Buffer { bytes } => Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CACHE_CONTROL, "public, max-age=604800")
+            .body(Body::from(bytes))
+            .unwrap(),
+        crate::process::VisualDownloadData::Stream { stream } => Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CACHE_CONTROL, "public, max-age=604800")
+            .body(Body::from_stream(stream))
+            .unwrap(),
+    };
+
+    Ok(resp)
 }

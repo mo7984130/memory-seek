@@ -14,8 +14,13 @@ token_cipher = ["dep:common-crypto"]
 multi_level_cache = ["dep:multi-level-cache"]
 s3_client = ["dep:s3-client"]
 
+visual = ["dep:visual"]
+
 [dependencies]
 common-core = { workspace = true, features = ["tokio"] }
+
+# visual
+visual = { workspace = true, optional = true }
 
 # db
 sea-orm = { workspace = true, optional = true, features = ["schema-sync", "entity-registry"] }

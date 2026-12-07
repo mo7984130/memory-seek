@@ -3,6 +3,7 @@ use std::{path::Path, sync::Arc};
 use crate::{
     error::{Result, VisualError},
     mapper,
+    process::VisualDownloadData,
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
@@ -17,10 +18,11 @@ use futures_util::{Stream, StreamExt};
 use media_validator::{MediaKind, MediaValidator};
 use serde_json::json;
 use tokio::{fs::File, io::AsyncWriteExt};
-use type_core::{UserId, VisualId};
+use type_core::{UserId, VisualId, viusal::VisualTokenStr};
 use type_visual::{
     entity::viusal::NewVisual,
     model::visual::{ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView},
+    visual_token::VisualToken,
 };
 
 use crate::state::VisualState;
@@ -232,4 +234,20 @@ pub async fn get_visual_list(
     })?;
 
     Ok(page)
+}
+
+#[tracing::instrument(skip_all)]
+pub async fn download_visual(
+    state: &VisualState,
+    token_str: VisualTokenStr,
+) -> Result<VisualDownloadData> {
+    let token = VisualToken::decrypt(&state.token_cipher, token_str)
+        .ok_or(VisualError::BadVisualTokenStr)?;
+
+    let data = state
+        .visual_process
+        .process(&state.s3_client, &token.file_id, token.kind)
+        .await?;
+
+    Ok(data)
 }

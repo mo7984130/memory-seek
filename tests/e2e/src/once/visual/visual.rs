@@ -29,5 +29,15 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     assert_eq!(visuals[0], info);
     visuals.debugln();
 
+    info!("下载影像");
+    client.download(info.tokens.thumbnail).await?;
+    client.download(info.tokens.preview).await?;
+    let original = client
+        .download(info.tokens.original)
+        .await?
+        .collect()
+        .await?;
+    assert!(original == std::fs::read(img_path)?);
+
     Ok(())
 }

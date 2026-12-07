@@ -3,7 +3,6 @@ use http::header::InvalidHeaderValue;
 use validator::ValidationErrors;
 
 use crate::storage::StorageError;
-use crate::transport::TransportError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -12,7 +11,7 @@ pub enum ApiError {
     Build(#[from] http::Error),
     /// 传输失败,流式响应体读取过程中的错误也归入此类。
     #[error("传输错误: {0}")]
-    Transport(#[from] TransportError),
+    Transport(#[from] Box<dyn std::error::Error + Send + Sync>),
     #[error("存储错误: {0}")]
     Storage(#[from] StorageError),
     #[error("序列化失败: {0}")]
@@ -27,4 +26,15 @@ pub enum ApiError {
     InvalidHeader(#[from] InvalidHeaderValue),
     #[error("参数效验错误: {0}")]
     InvalidReq(#[from] ValidationErrors),
+}
+impl From<reqwest::Error> for ApiError {
+    fn from(value: reqwest::Error) -> Self {
+        Self::Transport(Box::new(value))
+    }
+}
+
+impl From<std::io::Error> for ApiError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Transport(Box::new(value))
+    }
 }

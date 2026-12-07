@@ -1,9 +1,22 @@
+use common_core::ext::result::ToOkExt;
 use type_auth::{LoginRequest, LoginResponse, RegisterRequest, SendEmailRequest, UserInfo};
 use validator::Validate;
 
 use crate::{Result, client::ApiClient, error::ApiError, storage::Storage, transport::Transport};
 
 impl<T: Transport, S: Storage> ApiClient<T, S> {
+    pub fn check_login(&self) -> Result<bool> {
+        self.inner.storage.check_login()?.to_ok()
+    }
+
+    pub fn check_and_notify(&self) -> Result<bool> {
+        let is_login_in = self.check_login()?;
+        if !is_login_in {
+            self.notify_unauth();
+        }
+        Ok(is_login_in)
+    }
+
     pub async fn register(&self, req: RegisterRequest) -> Result<UserInfo> {
         req.validate()?;
         self.post_no_auth("/auth/register", req).await

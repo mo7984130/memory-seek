@@ -1,4 +1,4 @@
-use std::ops::Deref;
+use std::{fmt::Display, ops::Deref};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -20,6 +20,11 @@ impl Deref for VisualTokenStr {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+impl Display for VisualTokenStr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
     }
 }
 

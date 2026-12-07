@@ -52,6 +52,8 @@ pub enum Reason {
     EncryptFail,
     // 序列化 (只用于内部数据)
     SerializeFail,
+    // 网络
+    NetworkError,
 }
 
 impl ContextualError {

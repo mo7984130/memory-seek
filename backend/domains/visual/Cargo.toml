@@ -42,5 +42,9 @@ futures-util.workspace = true
 blake3.workspace = true
 # UUID
 uuid = { workspace = true, features = ["v7"] }
+# 序列化
+serde.workspace = true
 # Json
 serde_json.workspace = true
+# 异步trait定义
+async-trait.workspace = true

@@ -4,9 +4,11 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 
+use common_core::ext::result::ToOkExt;
 use common_core::types::CursorPage;
 use http_body::Frame;
 use type_core::VisualId;
+use type_core::viusal::VisualTokenStr;
 use type_visual::model::visual::{
     ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView,
 };
@@ -14,8 +16,9 @@ use validator::Validate;
 
 use crate::Result;
 use crate::client::ApiClient;
+use crate::error::ApiError;
 use crate::storage::Storage;
-use crate::transport::{StreamFactory, Transport, TransportError};
+use crate::transport::{Body, StreamFactory, Transport};
 
 impl<T: Transport, S: Storage> ApiClient<T, S> {
     pub async fn get_visual_info(&self, visual_id: VisualId) -> Result<VisualView> {
@@ -31,11 +34,11 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
                 let stream = tokio_util::io::ReaderStream::new(file);
                 let body = http_body_util::StreamBody::new(tokio_stream::StreamExt::map(
                     stream,
-                    |chunk| chunk.map(Frame::data).map_err(TransportError::from),
+                    |chunk| chunk.map(Frame::data).map_err(ApiError::from),
                 ));
                 Ok(Box::pin(body)
                     as Pin<
-                        Box<dyn http_body::Body<Data = Bytes, Error = TransportError> + Send>,
+                        Box<dyn http_body::Body<Data = Bytes, Error = ApiError> + Send>,
                     >)
             })
         });
@@ -61,6 +64,13 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         req: GetVisualListParam,
     ) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
         req.validate()?;
-        self.get_query("/visual", req).await
+        self.query("/visual", req).await
+    }
+
+    pub async fn download(&self, token_str: VisualTokenStr) -> Result<Body> {
+        self.get_raw(format!("/visual/token/{}", token_str))
+            .await?
+            .into_body()
+            .to_ok()
     }
 }

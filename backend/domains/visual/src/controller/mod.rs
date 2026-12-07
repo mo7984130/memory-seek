@@ -15,7 +15,7 @@ impl ControllerRouter for Controller {
     }
 
     fn public_routes() -> Router<std::sync::Arc<Self::State>> {
-        Router::new()
+        Router::new().merge(visual::Controller::public_routes())
     }
 }
 
@@ -39,6 +39,7 @@ impl From<VisualError> for WebError {
             VisualError::FileTooLarge => WebError::payload_too_large(value.to_string()),
             VisualError::FileEmpty => WebError::bad_request(value.to_string()),
             VisualError::VisualExist(_) => WebError::conflict(value.to_string()),
+            VisualError::BadVisualTokenStr => WebError::bad_request(value.to_string()),
         }
     }
 }

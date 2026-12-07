@@ -7,16 +7,14 @@ use bytes::Bytes;
 use common_core::ext::result::ToOkExt;
 use http_body::{Frame, SizeHint};
 
-use crate::transport::TransportError;
+use crate::error::ApiError;
 use http_body_util::BodyExt;
 use std::pin::Pin;
 
 pub enum Body {
     Empty,
     Bytes(Option<bytes::Bytes>),
-    Stream(
-        Pin<Box<dyn http_body::Body<Data = bytes::Bytes, Error = TransportError> + Send + 'static>>,
-    ),
+    Stream(Pin<Box<dyn http_body::Body<Data = bytes::Bytes, Error = ApiError> + Send + 'static>>),
 }
 impl From<Body> for reqwest::Body {
     fn from(body: Body) -> Self {
@@ -46,7 +44,7 @@ impl Body {
     #[inline]
     pub fn stream<B>(body: B) -> Self
     where
-        B: http_body::Body<Data = bytes::Bytes, Error = TransportError> + Send + 'static,
+        B: http_body::Body<Data = bytes::Bytes, Error = ApiError> + Send + 'static,
     {
         Self::Stream(Box::pin(body))
     }
@@ -54,14 +52,14 @@ impl Body {
     /// 将响应体完整读取为字节。
     ///
     /// 流式响应体会被全量缓冲,大响应或事件流请改用逐帧读取。
-    pub async fn collect(self) -> Result<bytes::Bytes, TransportError> {
+    pub async fn collect(self) -> Result<bytes::Bytes, ApiError> {
         Ok(BodyExt::collect(self).await?.to_bytes())
     }
 }
 
 impl http_body::Body for Body {
     type Data = bytes::Bytes;
-    type Error = TransportError;
+    type Error = ApiError;
 
     fn poll_frame(
         self: Pin<&mut Self>,
@@ -98,13 +96,8 @@ pub type StreamFactory = Arc<
             Box<
                 dyn Future<
                         Output = Result<
-                            Pin<
-                                Box<
-                                    dyn http_body::Body<Data = Bytes, Error = TransportError>
-                                        + Send,
-                                >,
-                            >,
-                            TransportError,
+                            Pin<Box<dyn http_body::Body<Data = Bytes, Error = ApiError> + Send>>,
+                            ApiError,
                         >,
                     > + Send,
             >,
@@ -119,7 +112,7 @@ pub enum ReqBody {
     Stream(StreamFactory),
 }
 impl ReqBody {
-    pub async fn into_body(self) -> Result<Body, TransportError> {
+    pub async fn into_body(self) -> Result<Body, ApiError> {
         match self {
             ReqBody::Empty => Body::Empty,
             ReqBody::Bytes(b) => Body::Bytes(Some(b)),

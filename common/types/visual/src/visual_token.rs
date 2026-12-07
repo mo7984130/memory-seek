@@ -11,6 +11,12 @@ use type_core::{UserId, viusal::VisualTokenStr};
 
 use crate::{model::visual::VisualTokens, visual_kind::VisualKind};
 
+pub const THUMBNAIL_WIDTH: u32 = 300;
+pub const THUMBNAIL_WEBP_QUALITY: u8 = 75;
+
+pub const PREVIEW_WIDTH: u32 = 1920;
+pub const PREVIEW_WEBP_QUALITY: u8 = 80;
+
 #[derive(Serialize, Deserialize)]
 pub enum ImageTokenType {
     Thumbnail,
@@ -33,8 +39,8 @@ pub enum VisualTokenKind {
 
 #[derive(Serialize, Deserialize)]
 pub struct VisualToken {
-    file_id: Arc<str>,
-    kind: VisualTokenKind,
+    pub file_id: Arc<str>,
+    pub kind: VisualTokenKind,
     pub viewer_id: UserId,
 }
 

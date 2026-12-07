@@ -2,7 +2,10 @@ use http::Response;
 use http_body_util::BodyExt;
 use std::time::Duration;
 
-use crate::transport::{Body, ReqBody, Transport, TransportError};
+use crate::{
+    error::ApiError,
+    transport::{Body, ReqBody, Transport},
+};
 
 /// 基于 [`reqwest`] 的传输实现。
 pub struct ReqwestTransport {
@@ -37,7 +40,7 @@ impl Transport for ReqwestTransport {
     async fn send(
         &self,
         request: http::Request<ReqBody>,
-    ) -> Result<http::Response<Body>, TransportError> {
+    ) -> Result<http::Response<Body>, ApiError> {
         let (parts, body) = request.into_parts();
         let body: Body = body.into_body().await?;
         let body = reqwest::Body::from(body);
@@ -51,7 +54,7 @@ impl Transport for ReqwestTransport {
 
         Ok(Response::from_parts(
             parts,
-            Body::stream(body.map_err(TransportError::Reqwest)),
+            Body::stream(body.map_err(ApiError::from)),
         ))
     }
 }

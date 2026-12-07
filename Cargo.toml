@@ -149,7 +149,8 @@ multi-level-cache = { version = "0.1.6", features = ["redis-deadpool"] }
 validator = "0.21.0"
 # 正则校验
 regex = "1.13.1"
-
+# 异步trait定义
+async-trait = "0.1.92"
 
 
 # gpui

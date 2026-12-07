@@ -26,6 +26,9 @@ pub enum VisualError {
 
     #[error("影像已经存在, ID为 {0}")]
     VisualExist(VisualId),
+
+    #[error("非法的VisualToken")]
+    BadVisualTokenStr,
 }
 
 pub type Result<T> = std::result::Result<T, VisualError>;

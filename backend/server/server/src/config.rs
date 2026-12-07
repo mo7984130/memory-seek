@@ -28,6 +28,10 @@ pub struct AppConfig {
     #[cfg(feature = "multi_level_cache")]
     #[serde(default)]
     pub multi_level_cache: multi_level_cache::CacheConfig,
+
+    #[cfg(feature = "visual")]
+    #[serde(default)]
+    pub visual_config: visual::config::VisualConfig,
 }
 
 impl AppConfig {

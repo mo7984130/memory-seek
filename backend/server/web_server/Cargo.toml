@@ -9,7 +9,7 @@ default = []
 prod = ["auth", "visual"]
 
 auth = ["dep:auth", "server/s3_client", "server/db", "server/redis", "server/email", "server/token_cipher", "server/multi_level_cache"]
-visual = ["dep:visual", "server/s3_client", "server/db", "server/redis", "server/token_cipher", "server/multi_level_cache"]
+visual = ["dep:visual", "server/visual", "server/s3_client", "server/db", "server/redis", "server/token_cipher", "server/multi_level_cache"]
 
 [dependencies]
 server = { workspace = true, features = [

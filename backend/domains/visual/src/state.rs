@@ -11,7 +11,7 @@ use s3_client::S3Client;
 use sea_orm::DatabaseConnection;
 use tokio::sync::Semaphore;
 
-use crate::repo::visual::VisualRepo;
+use crate::{config::VisualConfig, process::VisualProcess, repo::visual::VisualRepo};
 
 pub struct VisualState {
     pub db: DatabaseConnection,
@@ -20,6 +20,7 @@ pub struct VisualState {
     pub upload_semaphore: Arc<tokio::sync::Semaphore>,
     pub visual_repo: VisualRepo,
     pub data_dir: PathBuf,
+    pub visual_process: Box<dyn VisualProcess>,
 }
 impl FromRegistry for VisualState {
     fn from_registry(
@@ -38,6 +39,9 @@ impl FromRegistry for VisualState {
 
         let data_dir: PathBuf = registry.get_dep("Visual", "Path")?;
 
+        let visual_config: VisualConfig = registry.get_dep("Visual", "VisualConfig")?;
+        let visual_process = visual_config.process_config.backend();
+
         Self {
             db: registry.get_dep("Visual", "DB")?,
             token_cipher: registry.get_dep("Visual", "TokenCipher")?,
@@ -45,6 +49,7 @@ impl FromRegistry for VisualState {
             visual_repo,
             upload_semaphore,
             data_dir,
+            visual_process,
         }
         .to_ok()
     }

@@ -6,7 +6,7 @@ license.workspace = true
 
 [dependencies]
 common-core.workspace = true
-server = { workspace = true, features = ["db", "redis", "multi_level_cache", "token_cipher", "s3_client"] }
+server = { workspace = true, features = ["db", "redis", "multi_level_cache", "token_cipher", "s3_client", "visual"] }
 auth.workspace = true
 visual.workspace = true
 type-core.workspace = true
