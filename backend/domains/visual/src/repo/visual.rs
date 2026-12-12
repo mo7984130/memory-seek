@@ -1,12 +1,16 @@
 use crate::{error::Result, mapper};
-use common_core::{ext::result::ToOkExt, types::CursorPage};
+use common_core::{
+    contextual::ext::{EmitIfErrExt, IntoContextualExt},
+    ext::result::ToOkExt,
+    types::CursorPage,
+};
 use constant::RedisKeys::{self, visual::CACHE_DEFAULT_VISUAL_LIST_IDS_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
 use sea_orm::ConnectionTrait;
 use type_core::{UserId, VisualId};
 use type_visual::{
-    entity::viusal::VisualRecord,
+    entity::viusal::{NewVisual, VisualRecord},
     model::visual::{GetVisualListParam, TimeVisualIdCursor},
 };
 
@@ -29,7 +33,21 @@ impl VisualRepo {
 }
 
 // 创建
-impl VisualRepo {}
+impl VisualRepo {
+    pub async fn insert_visual(
+        &self,
+        db: &impl ConnectionTrait,
+        new_visual: NewVisual,
+    ) -> Result<VisualRecord> {
+        let record = mapper::visual::insert_visual(db, new_visual).await?;
+        self.cache_default_visual_list
+            .invalidate(&constant::RedisKeys::visual::cache_default_visual_list_ids())
+            .await
+            .into_contextual()
+            .emit_if_err();
+        Ok(record)
+    }
+}
 
 // 修改
 impl VisualRepo {}

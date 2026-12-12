@@ -2197,6 +2197,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "dc-task"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e7cf2771383b16cb5dd612cc1740eb61efb65370b674ed0a2236d1bf19b59ad"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "futures-util",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "deadpool"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8066,10 +8085,13 @@ dependencies = [
 name = "server"
 version = "2.15.3"
 dependencies = [
+ "auth",
  "common-core",
  "common-crypto",
  "common-db",
+ "common-tokio",
  "config",
+ "dc-task",
  "deadpool-redis",
  "email_client",
  "multi-level-cache",
@@ -9671,6 +9693,7 @@ dependencies = [
  "common-db",
  "common-web",
  "constant",
+ "dc-task",
  "deadpool-redis",
  "futures-util",
  "media_validator",
@@ -9679,6 +9702,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

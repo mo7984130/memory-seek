@@ -48,6 +48,7 @@ common-core.path = "common/common/core"
 common-db.path = "common/common/db"
 common-crypto.path = "common/common/crypto"
 common-web.path = "common/common/web"
+common-tokio.path = "common/common/tokio"
 
 type-core.path = "common/types/core"
 type-audit.path = "common/types/audit"
@@ -120,6 +121,8 @@ dashmap = "6.2.1"
 futures-util = "0.3.34"
 # 哈希
 blake3 = "1.8.9"
+# 临时文件
+tempfile = "3.27.0"
 
 # 邮件
 lettre = "0.11.23"
@@ -145,6 +148,8 @@ hex = "0.4.3"
 
 # 三级缓存
 multi-level-cache = { version = "0.1.6", features = ["redis-deadpool"] }
+# 数据库任务
+dc-task.version = "0.1.4"
 # 结构体效验
 validator = "0.21.0"
 # 正则校验

@@ -8,7 +8,7 @@ license.workspace = true
 controller = ["dep:common-web", "dep:axum", "common-core/axum"]
 
 [dependencies]
-common-core.workspace = true
+common-core = { workspace = true, features = ["multi-level-cache"] }
 common-db.workspace = true
 common-crypto.workspace = true
 type-core.workspace = true
@@ -35,7 +35,7 @@ multi-level-cache.workspace = true
 # 字节
 bytes.workspace = true
 # 异步运行时
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 # 异步工具
 futures-util.workspace = true
 # 哈希
@@ -48,3 +48,7 @@ serde.workspace = true
 serde_json.workspace = true
 # 异步trait定义
 async-trait.workspace = true
+# 数据库任务
+dc-task.workspace = true
+# 临时文件
+tempfile.workspace = true

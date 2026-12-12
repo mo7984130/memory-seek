@@ -1,6 +1,6 @@
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
-use common_core::{contextual::ContextualError, type_registry::TypeRegistry};
+use common_core::{contextual::ContextualError, type_registry::TypeRegistry, types::Dirs};
 use serde::{Deserialize, Serialize};
 
 use crate::config::AppConfig;
@@ -9,14 +9,20 @@ use crate::config::AppConfig;
 pub struct Config {
     #[serde(default = "default_data_dir")]
     data_dir: String,
+    #[serde(default = "default_tmp_dir")]
+    tmp_dir: String,
 }
 fn default_data_dir() -> String {
     "/var/lib/memory-seek".to_string()
+}
+fn default_tmp_dir() -> String {
+    "/var/tmp/memory-seek".to_string()
 }
 impl Default for Config {
     fn default() -> Self {
         Self {
             data_dir: default_data_dir(),
+            tmp_dir: default_tmp_dir(),
         }
     }
 }
@@ -24,13 +30,13 @@ impl Default for Config {
 pub async fn init(config: &AppConfig, registry: &mut TypeRegistry) -> Result<(), ContextualError> {
     let cfg = &config.dirs;
 
-    let data_dir = PathBuf::from(&cfg.data_dir);
+    let data = PathBuf::from(&cfg.data_dir);
+    let tmp = PathBuf::from(&cfg.tmp_dir);
 
-    if !data_dir.exists() {
-        fs::create_dir_all(&data_dir)?;
-    }
+    let dirs = Dirs { data, tmp };
+    dirs.create_all()?;
 
-    registry.insert(data_dir);
+    registry.insert(dirs);
 
     Ok(())
 }

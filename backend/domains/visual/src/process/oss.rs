@@ -3,9 +3,10 @@ use common_core::contextual::{ContextualError, ext::IntoContextualExt};
 use futures_util::TryStreamExt;
 use type_visual::visual_token::{
     ImageTokenType, PREVIEW_WEBP_QUALITY, PREVIEW_WIDTH, THUMBNAIL_WEBP_QUALITY, THUMBNAIL_WIDTH,
+    VideoTokenType,
 };
 
-use crate::{error::VisualError, process::VisualProcess};
+use crate::{error::VisualError, process::VisualProcess, service::transcode::TranscodeDerivative};
 
 pub struct OssVisualProcess;
 
@@ -64,9 +65,48 @@ impl VisualProcess for OssVisualProcess {
                     }
                 }
             }
-            type_visual::visual_token::VisualTokenKind::Video(_video_kind) => {
-                todo!()
-            }
+            type_visual::visual_token::VisualTokenKind::Video(video_kind) => match video_kind {
+                VideoTokenType::Thumbnail => {
+                    let bytes = s3
+                        .download(&format!(
+                            "{}/{}.mp4",
+                            file_id,
+                            TranscodeDerivative::Thumbnail.as_str()
+                        ))
+                        .await
+                        .into_contextual()?;
+                    Ok(super::VisualDownloadData::Buffer { bytes })
+                }
+                VideoTokenType::Preview => {
+                    let bytes = s3
+                        .download(&format!(
+                            "{}/{}.mp4",
+                            file_id,
+                            TranscodeDerivative::Preview.as_str()
+                        ))
+                        .await
+                        .into_contextual()?;
+                    Ok(super::VisualDownloadData::Buffer { bytes })
+                }
+                VideoTokenType::Original => {
+                    let stream = s3
+                        .get_download_stream(file_id)
+                        .await
+                        .into_contextual()?
+                        .response
+                        .bytes_stream()
+                        .map_err(|err| {
+                            VisualError::from(ContextualError::error(
+                                common_core::contextual::Reason::NetworkError,
+                                "网络错误",
+                                err,
+                            ))
+                        });
+                    Ok(super::VisualDownloadData::Stream {
+                        stream: Box::pin(stream),
+                    })
+                }
+            },
         }
     }
 }

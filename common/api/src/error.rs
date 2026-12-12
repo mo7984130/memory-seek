@@ -26,6 +26,9 @@ pub enum ApiError {
     InvalidHeader(#[from] InvalidHeaderValue),
     #[error("参数效验错误: {0}")]
     InvalidReq(#[from] ValidationErrors),
+
+    #[error("{0}")]
+    Other(Box<dyn std::error::Error + Send + Sync>),
 }
 impl From<reqwest::Error> for ApiError {
     fn from(value: reqwest::Error) -> Self {

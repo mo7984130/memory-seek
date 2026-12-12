@@ -4,16 +4,21 @@ use crate::{
     error::{Result, VisualError},
     mapper,
     process::VisualDownloadData,
+    service::transcode::{TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload},
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
 use bytes::Bytes;
 use common_core::{
-    contextual::{ContextualError, ext::IntoContextualExt},
+    contextual::{
+        ContextualError,
+        ext::{EmitIfErrExt, IntoContextualExt, ResultExt},
+    },
     types::CursorPage,
 };
 use common_db::db_transaction;
 use constant::AuditEventTypes;
+use dc_task::entity::NewTask;
 use futures_util::{Stream, StreamExt};
 use media_validator::{MediaKind, MediaValidator};
 use serde_json::json;
@@ -90,7 +95,8 @@ pub async fn upload_visual(
 
     // 流式落盘文件
     let file_path = state
-        .data_dir
+        .dirs
+        .data
         .join(uuid::Uuid::new_v4().simple().to_string());
     let mut file = File::create(&file_path).await.into_contextual()?;
     // 边写盘边计算Hash
@@ -141,7 +147,7 @@ async fn do_upload(
         return Err(VisualError::VisualExist(id));
     }
     // 更新数据库
-    let file_id = format!("/visual/{}", uuid::Uuid::now_v7().simple());
+    let file_id = format!("visual/{}", uuid::Uuid::now_v7().simple());
     let new_visual = NewVisual {
         owner_id: user_id,
         size: metadata.size,
@@ -151,13 +157,15 @@ async fn do_upload(
             MediaKind::Image(_) => type_visual::visual_kind::VisualKind::Image,
             MediaKind::Video(_) => type_visual::visual_kind::VisualKind::Video,
         },
+        ext: metadata.kind.ext().to_string(),
         duration_ms: metadata.duration_ms.unwrap_or(0),
         hash,
         file_id: file_id.clone(),
     };
     let record = db_transaction!(&state.db, |txn| {
         // 插入
-        let record = mapper::visual::insert_visual(txn, new_visual).await?;
+        let record = state.visual_repo.insert_visual(txn, new_visual).await?;
+
         AuditRecorder::append(
             txn,
             AuditEvent::new(
@@ -174,9 +182,52 @@ async fn do_upload(
     // 上传文件
     state
         .s3_client
-        .upload_file(file_id, file_path, metadata.kind.mime_type())
+        .upload_file(file_id.clone(), file_path, metadata.kind.mime_type())
         .await
         .into_contextual()?;
+
+    // 如果是视频的话 发布转码任务
+    if matches!(metadata.kind, MediaKind::Video(_)) {
+        state
+            .task_queue
+            .enqueue_many(
+                &state.db,
+                vec![
+                    NewTask::new(
+                        TRANSCODE_TASK_KIND,
+                        TranscodePayload {
+                            derivative: TranscodeDerivative::Thumbnail,
+                            file_id: file_id.clone(),
+                            ext: metadata.kind.ext().to_string(),
+                        },
+                    )
+                    .contextual_error(
+                        common_core::contextual::Reason::SerializeFail,
+                        "序列化转码任务负载失败",
+                    )?,
+                    NewTask::new(
+                        TRANSCODE_TASK_KIND,
+                        TranscodePayload {
+                            derivative: TranscodeDerivative::Preview,
+                            file_id: file_id.clone(),
+                            ext: metadata.kind.ext().to_string(),
+                        },
+                    )
+                    .contextual_error(
+                        common_core::contextual::Reason::SerializeFail,
+                        "序列化转码任务负载失败",
+                    )?,
+                ],
+            )
+            .await
+            .contextual_error(common_core::contextual::Reason::DbError, "发布转码任务失败")?;
+    }
+
+    // 删除本地文件
+    tokio::fs::remove_file(file_path)
+        .await
+        .into_contextual()
+        .emit_if_err();
 
     Ok(VisualView::from_record(
         record,

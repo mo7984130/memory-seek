@@ -4,7 +4,10 @@ use std::{
     task::{Context, Poll},
 };
 
-use api::transport::{ReqBody, Transport, TransportError, impls::ReqwestTransport};
+use api::{
+    error::ApiError,
+    transport::{ReqBody, Transport, impls::ReqwestTransport},
+};
 use bytes::Bytes;
 use http_body::{Frame, SizeHint};
 use tokio::runtime::{Handle, Runtime};
@@ -27,7 +30,7 @@ struct RuntimeBody {
 
 impl http_body::Body for RuntimeBody {
     type Data = Bytes;
-    type Error = api::transport::TransportError;
+    type Error = ApiError;
 
     fn poll_frame(
         self: Pin<&mut Self>,
@@ -77,14 +80,14 @@ impl Transport for TokioRuntimeTransport {
     async fn send(
         &self,
         request: api::http::Request<ReqBody>,
-    ) -> Result<api::http::Response<api::transport::Body>, api::transport::TransportError> {
+    ) -> Result<api::http::Response<api::transport::Body>, ApiError> {
         let inner = self.inner.clone();
 
         let resp = self
             .handle
             .spawn(async move { inner.send(request).await })
             .await
-            .map_err(|e| TransportError::Other(Box::new(e)))??;
+            .map_err(|e| ApiError::Other(Box::new(e)))??;
 
         Ok(resp.map(|body| {
             api::transport::Body::stream(RuntimeBody {

@@ -31,6 +31,20 @@ pub async fn init(config_path: Option<String>) -> Result<InitBundle, ContextualE
     let (config, config_source, config_path) = config::AppConfig::load(config_path)?;
 
     let registry = setup::init(&config).await?;
+
+    #[cfg(feature = "job")]
+    {
+        use common_core::type_registry::GetDepExt;
+
+        let task_manager: common_tokio::TaskManager = registry.get_dep("Server", "TaskManager")?;
+        let runtime: dc_task::runtime::TaskRuntime = registry.get_dep("Server", "TaskRuntime")?;
+
+        let runtime = runtime.clone();
+        task_manager.spawn("dc_task_runtime", move |token| async move {
+            runtime.run(token).await;
+        });
+    }
+
     let state = AppState::new_arc(&registry)?;
     info!("服务状态初始化完成");
 

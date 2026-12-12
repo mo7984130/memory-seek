@@ -32,6 +32,10 @@ pub struct AppConfig {
     #[cfg(feature = "visual")]
     #[serde(default)]
     pub visual_config: visual::config::VisualConfig,
+
+    #[cfg(feature = "job")]
+    #[serde(default)]
+    pub job_config: dc_task::config::TaskConfig,
 }
 
 impl AppConfig {

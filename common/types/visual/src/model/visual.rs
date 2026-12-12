@@ -21,6 +21,7 @@ pub struct VisualView {
     pub size: u64,
     pub created_at: DateTime,
     pub kind: VisualKind,
+    pub ext: String,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub duration_ms: u64,
     pub is_liked: bool,

@@ -23,4 +23,5 @@ s3_client:
   # rustfs 需 path-style 寻址(否则客户端按 virtual-host 拼接 bucket 子域)
   force_path_style: true
 dirs:
-  data_dir: "./data"
+  data_dir: "./tests/run/data"
+  tmp_dir: "./tests/run/tmp"

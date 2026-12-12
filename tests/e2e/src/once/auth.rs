@@ -1,6 +1,5 @@
 use common_core::{contextual::ext::ContextualOptionExt, ext::redis::RedisExt};
 use server::state::AppState;
-use short_uuid::ShortUuid;
 use tracing::info;
 
 use crate::{ApiClient, error::E2eError};
@@ -8,9 +7,9 @@ use crate::{ApiClient, error::E2eError};
 pub async fn run(state: &AppState, client: &ApiClient) -> Result<(), E2eError> {
     // 1. 注册一个全新账号
     info!("注册");
-    let username = ShortUuid::generate().to_string();
+    let username = "test1234".to_owned();
     let email = format!("e2e_{}@example.com", uuid::Uuid::new_v4().simple());
-    let password = "register_test123".to_owned();
+    let password = "test1234".to_owned();
 
     client
         .send_email_code(type_auth::SendEmailRequest {

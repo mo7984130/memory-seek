@@ -9,14 +9,6 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         self.inner.storage.check_login()?.to_ok()
     }
 
-    pub fn check_and_notify(&self) -> Result<bool> {
-        let is_login_in = self.check_login()?;
-        if !is_login_in {
-            self.notify_unauth();
-        }
-        Ok(is_login_in)
-    }
-
     pub async fn register(&self, req: RegisterRequest) -> Result<UserInfo> {
         req.validate()?;
         self.post_no_auth("/auth/register", req).await

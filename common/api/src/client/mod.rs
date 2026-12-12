@@ -72,21 +72,23 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         *self.inner.on_unauth.lock().unwrap() = Some(Arc::new(callback));
     }
 
-    pub fn notify_unauth(&self) {
+    fn notify_unauth(&self) -> ApiError {
         let callback = self.inner.on_unauth.lock().unwrap().clone();
         if let Some(callback) = callback {
             callback();
-        }
+        };
+        ApiError::NotLoggedIn
     }
 
     async fn exec(
         &self,
         mut req_builder: impl FnMut() -> Result<Request<ReqBody>>,
     ) -> Result<Response<Body>> {
-        let user_id = self.inner.storage.user_id()?.ok_or_else(|| {
-            self.notify_unauth();
-            ApiError::NotLoggedIn
-        })?;
+        let user_id = self
+            .inner
+            .storage
+            .user_id()?
+            .ok_or_else(|| self.notify_unauth())?;
         let access_token = self.inner.storage.access_token()?;
         let access_token = match access_token {
             None => self.refresh(user_id, None).await?,
@@ -114,7 +116,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             );
             let resp = self.inner.transport.send(req).await?;
             if resp.status() == StatusCode::UNAUTHORIZED {
-                Err(ApiError::NotLoggedIn)
+                Err(self.notify_unauth())
             } else {
                 Ok(resp)
             }

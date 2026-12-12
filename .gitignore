@@ -4,3 +4,4 @@ tests/e2e/cred.json
 todo.md
 dist/
 data
+tmp
