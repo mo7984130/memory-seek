@@ -1,54 +1,45 @@
-use std::{fmt::Display, ops::Deref};
+use std::{fmt::Display, hash::Hash, ops::Deref, sync::Arc};
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VisualTokenStr(String);
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualTokenStr {
+    payload: Arc<str>,
+    ext: Arc<str>,
+}
 
 impl VisualTokenStr {
-    pub fn new(encrypted: impl Into<String>) -> Self {
-        Self(encrypted.into())
+    pub fn new(encrypted: impl Into<Arc<str>>, ext: impl Into<Arc<str>>) -> Self {
+        Self {
+            payload: encrypted.into(),
+            ext: ext.into(),
+        }
     }
 
     /// 取得加密字符串。
     pub fn as_str(&self) -> &str {
-        &self.0
+        &self.payload
+    }
+
+    pub fn ext(&self) -> &str {
+        &self.ext
     }
 }
 impl Deref for VisualTokenStr {
     type Target = str;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.payload
     }
 }
 impl Display for VisualTokenStr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.payload)
     }
 }
-
-impl Serialize for VisualTokenStr {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&self.0)
-    }
-}
-
-impl<'de> Deserialize<'de> for VisualTokenStr {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        String::deserialize(deserializer).map(Self)
-    }
-}
-
-impl From<String> for VisualTokenStr {
-    /// 从已加密字符串构造
-    fn from(value: String) -> Self {
-        Self(value)
+impl Hash for VisualTokenStr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.payload.hash(state);
+        self.ext.hash(state);
     }
 }

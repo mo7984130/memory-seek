@@ -33,6 +33,9 @@ pub enum AuthError {
     #[error("图片效验失败: {}", 0)]
     ImageInvalid(#[from] media_validator::MediaValidatorError),
 
+    #[error("图片处理失败: {0}")]
+    ImageProcess(#[from] image_processor::ImageProcessError),
+
     #[error("服务内部错误")]
     Internal(#[from] ContextualError),
 }

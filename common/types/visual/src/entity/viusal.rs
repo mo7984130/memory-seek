@@ -109,7 +109,13 @@ impl VisualView {
         is_liked: bool,
         token_cipher: &TokenCipher,
     ) -> ContextualResult<Self> {
-        let tokens = VisualToken::tokens(record.kind, record.file_id, viewer_id, token_cipher)?;
+        let tokens = VisualToken::tokens(
+            record.kind,
+            record.file_id,
+            viewer_id,
+            token_cipher,
+            record.ext.clone(),
+        )?;
         Self {
             id: record.id,
             owner_id: record.owner_id,

@@ -483,11 +483,20 @@ impl AuthService {
         // 效验图片
         let metadata = MediaValidator::validate_image(avatar.clone())?;
 
+        let avatar = task::spawn_blocking(move || {
+            image_processor::to_webp(
+                &avatar,
+                image_processor::WebpOptions::square(image_processor::AVATAR_MAX_DIMENSION),
+            )
+        })
+        .await
+        .into_contextual()??;
+
         // 上传图片
         let avatar_key = Self::avatar_file_id(user_id, &metadata);
         state
             .s3_client
-            .upload(&avatar_key, &avatar, metadata.kind.mime_type())
+            .upload(&avatar_key, &avatar.bytes, metadata.kind.mime_type())
             .await
             .into_contextual()?;
 

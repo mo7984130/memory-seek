@@ -15,6 +15,7 @@ members = [
     "backend/libs/email_client",
     "backend/libs/media_validator",
     "backend/libs/s3_client",
+    "backend/libs/image_processor",
     "backend/domains/constant",
     "backend/domains/audit",
     "backend/domains/auth",
@@ -59,6 +60,8 @@ api.path = "common/api"
 email_client.path = "backend/libs/email_client"
 media_validator.path = "backend/libs/media_validator"
 s3-client.path = "backend/libs/s3_client"
+image_processor.path = "backend/libs/image_processor"
+
 constant.path = "backend/domains/constant"
 audit.path = "backend/domains/audit"
 auth.path = "backend/domains/auth"

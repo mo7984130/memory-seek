@@ -1,0 +1,13 @@
+[package]
+name = "image_processor"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# 图片处理
+image.workspace = true
+# 字节
+bytes.workspace = true
+# 错误处理
+thiserror.workspace = true

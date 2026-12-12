@@ -20,6 +20,8 @@ constant.workspace = true
 audit.workspace = true
 media_validator.workspace = true
 s3-client.workspace = true
+image_processor.workspace = true
+
 # ORM
 sea-orm.workspace = true
 # Redis

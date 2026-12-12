@@ -42,6 +42,7 @@ pub struct VisualToken {
     pub file_id: Arc<str>,
     pub kind: VisualTokenKind,
     pub viewer_id: UserId,
+    pub ext: Arc<str>,
 }
 
 impl VisualToken {
@@ -49,7 +50,7 @@ impl VisualToken {
         let bytes =
             postcard::to_allocvec(&self).contextual_error(Reason::EncryptFail, "加密错误")?;
         let visual_token = token_cipher.encrypt(&bytes)?;
-        VisualTokenStr::new(URL_SAFE_NO_PAD.encode(visual_token)).to_ok()
+        VisualTokenStr::new(URL_SAFE_NO_PAD.encode(visual_token), self.ext).to_ok()
     }
 
     /// 解密外部不可信令牌；任何失败都返回 None
@@ -65,6 +66,7 @@ impl VisualToken {
             file_id: file_id.into(),
             kind: VisualTokenKind::Image(ImageTokenType::Thumbnail),
             viewer_id,
+            ext: "webp".into(),
         }
     }
 
@@ -74,15 +76,21 @@ impl VisualToken {
             file_id: file_id.into(),
             kind: VisualTokenKind::Image(ImageTokenType::Preview),
             viewer_id,
+            ext: "webp".into(),
         }
     }
 
     #[inline]
-    pub fn image_original(file_id: impl Into<Arc<str>>, viewer_id: UserId) -> VisualToken {
+    pub fn image_original(
+        file_id: impl Into<Arc<str>>,
+        viewer_id: UserId,
+        ext: impl Into<Arc<str>>,
+    ) -> VisualToken {
         Self {
             file_id: file_id.into(),
             kind: VisualTokenKind::Image(ImageTokenType::Original),
             viewer_id,
+            ext: ext.into(),
         }
     }
 
@@ -91,12 +99,13 @@ impl VisualToken {
         file_id: impl Into<Arc<str>>,
         viewer_id: UserId,
         token_cipher: &TokenCipher,
+        ext: impl Into<Arc<str>>,
     ) -> ContextualResult<VisualTokens> {
         let file_id = file_id.into();
         VisualTokens {
             thumbnail: Self::image_thumbnail(file_id.clone(), viewer_id).encrypt(token_cipher)?,
             preview: Self::image_preview(file_id.clone(), viewer_id).encrypt(token_cipher)?,
-            original: Self::image_original(file_id, viewer_id).encrypt(token_cipher)?,
+            original: Self::image_original(file_id, viewer_id, ext).encrypt(token_cipher)?,
         }
         .to_ok()
     }
@@ -107,6 +116,7 @@ impl VisualToken {
             file_id: file_id.into(),
             kind: VisualTokenKind::Video(VideoTokenType::Thumbnail),
             viewer_id,
+            ext: "mp4".into(),
         }
     }
 
@@ -116,15 +126,21 @@ impl VisualToken {
             file_id: file_id.into(),
             kind: VisualTokenKind::Video(VideoTokenType::Preview),
             viewer_id,
+            ext: "mp4".into(),
         }
     }
 
     #[inline]
-    pub fn video_original(file_id: impl Into<Arc<str>>, viewer_id: UserId) -> VisualToken {
+    pub fn video_original(
+        file_id: impl Into<Arc<str>>,
+        viewer_id: UserId,
+        ext: impl Into<Arc<str>>,
+    ) -> VisualToken {
         Self {
             file_id: file_id.into(),
             kind: VisualTokenKind::Video(VideoTokenType::Original),
             viewer_id,
+            ext: ext.into(),
         }
     }
 
@@ -133,12 +149,13 @@ impl VisualToken {
         file_id: impl Into<Arc<str>>,
         viewer_id: UserId,
         token_cipher: &TokenCipher,
+        ext: impl Into<Arc<str>>,
     ) -> ContextualResult<VisualTokens> {
         let file_id = file_id.into();
         VisualTokens {
             thumbnail: Self::video_thumbnail(file_id.clone(), viewer_id).encrypt(token_cipher)?,
             preview: Self::video_preview(file_id.clone(), viewer_id).encrypt(token_cipher)?,
-            original: Self::video_original(file_id, viewer_id).encrypt(token_cipher)?,
+            original: Self::video_original(file_id, viewer_id, ext).encrypt(token_cipher)?,
         }
         .to_ok()
     }
@@ -148,10 +165,11 @@ impl VisualToken {
         file_id: String,
         viewer_id: UserId,
         token_cipher: &TokenCipher,
+        ext: impl Into<Arc<str>>,
     ) -> ContextualResult<VisualTokens> {
         match kind {
-            VisualKind::Image => Self::image_tokens(file_id, viewer_id, token_cipher),
-            VisualKind::Video => Self::video_tokens(file_id, viewer_id, token_cipher),
+            VisualKind::Image => Self::image_tokens(file_id, viewer_id, token_cipher, ext),
+            VisualKind::Video => Self::video_tokens(file_id, viewer_id, token_cipher, ext),
         }
     }
 }

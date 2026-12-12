@@ -8,8 +8,8 @@ license.workspace = true
 default = []
 prod = ["auth", "visual"]
 
-auth = ["dep:auth", "server/auth", "server/s3_client", "server/db", "server/redis", "server/email", "server/token_cipher", "server/multi_level_cache"]
-visual = ["dep:visual", "server/visual", "server/s3_client", "server/db", "server/redis", "server/token_cipher", "server/multi_level_cache", "server/job"]
+auth = ["dep:auth", "server/auth"]
+visual = ["dep:visual", "server/visual"]
 
 [dependencies]
 server = { workspace = true, features = [

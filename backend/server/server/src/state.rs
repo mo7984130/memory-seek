@@ -52,6 +52,9 @@ impl FromRegistry for AppState {
     fn from_registry(
         _registry: &common_core::type_registry::TypeRegistry,
     ) -> Result<Self, common_core::contextual::ContextualError> {
-        Ok(Self {})
+        use common_core::type_registry::GetDepExt;
+        Ok(Self {
+            task_manager: registry.get_dep("App", "TaskManager")?,
+        })
     }
 }

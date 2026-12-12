@@ -65,6 +65,7 @@ impl From<AuthError> for common_web::web_error::WebError {
 
             AuthError::Validation(msg) => WebError::bad_request(msg),
             AuthError::ImageInvalid(err) => WebError::bad_request(err.to_string()),
+            AuthError::ImageProcess(err) => WebError::bad_request(err.to_string()),
 
             AuthError::InviterCodeInvalid
             | AuthError::EmailVerifyCodeInvalid
