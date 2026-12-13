@@ -35,10 +35,10 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     visuals.debugln();
 
     info!("下载影像");
-    client.download(info.tokens.thumbnail).await?;
-    client.download(info.tokens.preview).await?;
+    client.download(&info.tokens.thumbnail).await?;
+    client.download(&info.tokens.preview).await?;
     let original = client
-        .download(info.tokens.original)
+        .download(&info.tokens.original)
         .await?
         .collect()
         .await?;

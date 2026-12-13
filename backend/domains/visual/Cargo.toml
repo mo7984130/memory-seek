@@ -16,6 +16,7 @@ type-visual = { workspace = true, features = ["orm"] }
 constant.workspace = true
 media_validator.workspace = true
 s3-client.workspace = true
+image_processor.workspace = true
 audit.workspace = true
 
 # controller feature

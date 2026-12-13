@@ -1,13 +1,16 @@
-use std::pin::Pin;
+use std::{pin::Pin, sync::Arc};
 
 use crate::{
-    error::Result,
+    error::{Result, VisualError},
     process::{local::LocalVisualProcess, oss::OssVisualProcess},
+    service::transcode::TranscodeDerivative,
 };
 use async_trait::async_trait;
 use bytes::Bytes;
-use futures_util::Stream;
+use common_core::contextual::{ContextualError, ext::IntoContextualExt};
+use futures_util::{Stream, TryStreamExt};
 use serde::{Deserialize, Serialize};
+use type_visual::visual_token::{VideoTokenType, VisualTokenKind};
 
 mod local;
 mod oss;
@@ -15,9 +18,11 @@ mod oss;
 pub enum VisualDownloadData {
     Buffer {
         bytes: Bytes,
+        ext: Arc<str>,
     },
     Stream {
         stream: Pin<Box<dyn Stream<Item = Result<Bytes>> + Send>>,
+        ext: Arc<str>,
     },
 }
 
@@ -28,7 +33,77 @@ pub trait VisualProcess: Send + Sync + 'static {
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::VisualTokenKind,
+        ext: Arc<str>,
+    ) -> Result<VisualDownloadData> {
+        match kind {
+            VisualTokenKind::Image(image_kind) => {
+                self.process_image(s3, file_id, image_kind, ext).await
+            }
+            VisualTokenKind::Video(video_kind) => {
+                self.process_video(s3, file_id, video_kind, ext).await
+            }
+        }
+    }
+
+    async fn process_image(
+        &self,
+        s3: &s3_client::S3Client,
+        file_id: &str,
+        kind: type_visual::visual_token::ImageTokenType,
+        ext: Arc<str>,
     ) -> Result<VisualDownloadData>;
+
+    async fn process_video(
+        &self,
+        s3: &s3_client::S3Client,
+        file_id: &str,
+        kind: type_visual::visual_token::VideoTokenType,
+        ext: Arc<str>,
+    ) -> Result<VisualDownloadData> {
+        match kind {
+            VideoTokenType::Thumbnail => {
+                let bytes = s3
+                    .download(&format!(
+                        "{}/{}.mp4",
+                        file_id,
+                        TranscodeDerivative::Thumbnail.as_str()
+                    ))
+                    .await
+                    .into_contextual()?;
+                Ok(VisualDownloadData::Buffer { bytes, ext })
+            }
+            VideoTokenType::Preview => {
+                let bytes = s3
+                    .download(&format!(
+                        "{}/{}.mp4",
+                        file_id,
+                        TranscodeDerivative::Preview.as_str()
+                    ))
+                    .await
+                    .into_contextual()?;
+                Ok(VisualDownloadData::Buffer { bytes, ext })
+            }
+            VideoTokenType::Original => {
+                let stream = s3
+                    .get_download_stream(file_id)
+                    .await
+                    .into_contextual()?
+                    .response
+                    .bytes_stream()
+                    .map_err(|err| {
+                        VisualError::from(ContextualError::error(
+                            common_core::contextual::Reason::NetworkError,
+                            "网络错误",
+                            err,
+                        ))
+                    });
+                Ok(VisualDownloadData::Stream {
+                    stream: Box::pin(stream),
+                    ext,
+                })
+            }
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone)]

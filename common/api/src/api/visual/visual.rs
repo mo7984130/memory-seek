@@ -67,7 +67,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         self.query("/visual", req).await
     }
 
-    pub async fn download(&self, token_str: VisualTokenStr) -> Result<Body> {
+    pub async fn download(&self, token_str: &VisualTokenStr) -> Result<Body> {
         self.get_raw(format!("/visual/token/{}", token_str))
             .await?
             .into_body()

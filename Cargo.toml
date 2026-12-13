@@ -24,7 +24,7 @@ members = [
     "backend/server/web_server",
     "backend/server/cli",
 
-    "frontend/ui",
+    # "frontend/ui",
 
     "tests/e2e",
 ]

@@ -54,8 +54,8 @@ impl VisualToken {
     }
 
     /// 解密外部不可信令牌；任何失败都返回 None
-    pub fn decrypt(token_cipher: &TokenCipher, token_str: VisualTokenStr) -> Option<VisualToken> {
-        let encrypted_str = URL_SAFE_NO_PAD.decode(token_str.as_str()).ok()?;
+    pub fn decrypt(token_cipher: &TokenCipher, token_str: &str) -> Option<VisualToken> {
+        let encrypted_str = URL_SAFE_NO_PAD.decode(token_str).ok()?;
         let bytes = token_cipher.decrypt(&encrypted_str)?;
         postcard::from_bytes(&bytes).ok()
     }

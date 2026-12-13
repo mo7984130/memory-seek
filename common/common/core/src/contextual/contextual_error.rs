@@ -54,6 +54,8 @@ pub enum Reason {
     SerializeFail,
     // 网络
     NetworkError,
+    // 处理
+    ProcessError,
 }
 
 impl ContextualError {

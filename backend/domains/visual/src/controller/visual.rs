@@ -8,8 +8,9 @@ use common_web::{
     web_error::Result,
 };
 use futures_util::StreamExt;
+use media_validator::MediaKind;
 use std::sync::Arc;
-use type_core::{VisualId, viusal::VisualTokenStr};
+use type_core::VisualId;
 
 use axum::{
     body::Body,
@@ -25,6 +26,7 @@ use type_visual::model::visual::{
 
 use crate::{
     error::VisualError,
+    process::VisualDownloadData,
     service::{self},
     state::VisualState,
 };
@@ -92,22 +94,25 @@ async fn get_visual_list(
 
 async fn download(
     State(state): State<Arc<VisualState>>,
-    Path(token_str): Path<VisualTokenStr>,
+    Path(token_str): Path<String>,
 ) -> Result<Response> {
-    let data = service::visual::download_visual(&state, token_str).await?;
+    let data = service::visual::download_visual(&state, &token_str).await?;
 
-    let resp = match data {
-        crate::process::VisualDownloadData::Buffer { bytes } => Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CACHE_CONTROL, "public, max-age=604800")
-            .body(Body::from(bytes))
-            .unwrap(),
-        crate::process::VisualDownloadData::Stream { stream } => Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CACHE_CONTROL, "public, max-age=604800")
-            .body(Body::from_stream(stream))
-            .unwrap(),
+    let (body, ext) = match data {
+        VisualDownloadData::Buffer { bytes, ext } => (Body::from(bytes), ext),
+        VisualDownloadData::Stream { stream, ext } => (Body::from_stream(stream), ext),
     };
+
+    let mime = MediaKind::from_ext(&ext)
+        .map(|kind| kind.mime_type())
+        .unwrap_or("application/octet-stream");
+
+    let resp = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::CACHE_CONTROL, "public, max-age=604800")
+        .body(body)
+        .expect("构建下载响应失败");
 
     Ok(resp)
 }

@@ -59,6 +59,19 @@ impl MediaKind {
             Self::Video(_) => VIDEO_MAX_SIZE,
         }
     }
+
+    pub fn from_ext(ext: &str) -> Option<Self> {
+        match ext {
+            "jpg" | "jpeg" => Some(Self::JPEG),
+            "png" => Some(Self::PNG),
+            "webp" => Some(Self::WEBP),
+            "mp4" => Some(Self::MP4),
+            "mov" => Some(Self::MOV),
+            "webm" => Some(Self::WEBM),
+            "mkv" => Some(Self::MKV),
+            _ => None,
+        }
+    }
 }
 
 impl MediaKind {
