@@ -20,7 +20,7 @@ use type_auth::{
     InviterCodeResponse, LoginRequest, LoginResponse, RefreshAccessTokenResponse, RegisterRequest,
     SendEmailRequest, UpdateNicknameRequest, UserInfo,
 };
-use type_core::{UserId, viusal::VisualTokenStr};
+use type_core::{UserId, visual::VisualTokenView};
 
 use crate::{service::AuthService, state::AuthState};
 
@@ -150,7 +150,7 @@ impl AuthController {
         State(state): State<Arc<AuthState>>,
         AuthUser(user_id): AuthUser,
         body: Body,
-    ) -> Result<R<VisualTokenStr>, WebError> {
+    ) -> Result<R<VisualTokenView>, WebError> {
         // 头像为小文件, 限制在图片校验上限内整体读入(复用 FileValidator 上限常量, 避免两处漂移)
         let file_data = axum::body::to_bytes(body, media_validator::IMAGE_MAX_SIZE as usize)
             .await

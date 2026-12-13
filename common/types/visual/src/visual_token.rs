@@ -7,7 +7,7 @@ use common_core::{
 };
 use common_crypto::token_cipher::TokenCipher;
 use serde::{Deserialize, Serialize};
-use type_core::{UserId, viusal::VisualTokenStr};
+use type_core::{UserId, visual::VisualTokenView};
 
 use crate::{model::visual::VisualTokens, visual_kind::VisualKind};
 
@@ -46,11 +46,11 @@ pub struct VisualToken {
 }
 
 impl VisualToken {
-    pub fn encrypt(self, token_cipher: &TokenCipher) -> ContextualResult<VisualTokenStr> {
+    pub fn encrypt(self, token_cipher: &TokenCipher) -> ContextualResult<VisualTokenView> {
         let bytes =
             postcard::to_allocvec(&self).contextual_error(Reason::EncryptFail, "加密错误")?;
         let visual_token = token_cipher.encrypt(&bytes)?;
-        VisualTokenStr::new(URL_SAFE_NO_PAD.encode(visual_token), self.ext).to_ok()
+        VisualTokenView::new(URL_SAFE_NO_PAD.encode(visual_token), self.ext).to_ok()
     }
 
     /// 解密外部不可信令牌；任何失败都返回 None

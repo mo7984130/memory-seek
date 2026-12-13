@@ -28,7 +28,7 @@ use type_auth::{
     RegisterRequest, SendEmailRequest, UpdateNicknameRequest, UserInfo,
 };
 use type_core::UserId;
-use type_core::viusal::VisualTokenStr;
+use type_core::visual::VisualTokenView;
 use type_visual::visual_token::VisualToken;
 use validator::Validate;
 
@@ -479,7 +479,7 @@ impl AuthService {
         state: Arc<AuthState>,
         user_id: UserId,
         avatar: Bytes,
-    ) -> Result<VisualTokenStr, AuthError> {
+    ) -> Result<VisualTokenView, AuthError> {
         // 效验图片
         let metadata = MediaValidator::validate_image(avatar.clone())?;
 

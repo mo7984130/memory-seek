@@ -3,12 +3,12 @@ use std::{fmt::Display, hash::Hash, ops::Deref, sync::Arc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VisualTokenStr {
+pub struct VisualTokenView {
     payload: Arc<str>,
     ext: Arc<str>,
 }
 
-impl VisualTokenStr {
+impl VisualTokenView {
     pub fn new(encrypted: impl Into<Arc<str>>, ext: impl Into<Arc<str>>) -> Self {
         Self {
             payload: encrypted.into(),
@@ -25,19 +25,19 @@ impl VisualTokenStr {
         &self.ext
     }
 }
-impl Deref for VisualTokenStr {
+impl Deref for VisualTokenView {
     type Target = str;
 
     fn deref(&self) -> &Self::Target {
         &self.payload
     }
 }
-impl Display for VisualTokenStr {
+impl Display for VisualTokenView {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.payload)
     }
 }
-impl Hash for VisualTokenStr {
+impl Hash for VisualTokenView {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.payload.hash(state);
         self.ext.hash(state);

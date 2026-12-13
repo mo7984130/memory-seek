@@ -8,7 +8,7 @@ use common_core::ext::result::ToOkExt;
 use common_core::types::CursorPage;
 use http_body::Frame;
 use type_core::VisualId;
-use type_core::viusal::VisualTokenStr;
+use type_core::visual::VisualTokenView;
 use type_visual::model::visual::{
     ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView,
 };
@@ -67,7 +67,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         self.query("/visual", req).await
     }
 
-    pub async fn download(&self, token_str: &VisualTokenStr) -> Result<Body> {
+    pub async fn download(&self, token_str: &VisualTokenView) -> Result<Body> {
         self.get_raw(format!("/visual/token/{}", token_str))
             .await?
             .into_body()

@@ -2,7 +2,7 @@ use crate::Result;
 use crate::{client::ApiClient, storage::Storage, transport::Transport};
 use bytes::Bytes;
 use type_auth::{InviterCodeResponse, UpdateNicknameRequest, UserInfo};
-use type_core::viusal::VisualTokenStr;
+use type_core::visual::VisualTokenView;
 use validator::Validate;
 
 impl<T: Transport, S: Storage> ApiClient<T, S> {
@@ -19,7 +19,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         self.post("/auth/nickname", req).await
     }
 
-    pub async fn upload_avatar(&self, avatar: Bytes) -> Result<VisualTokenStr> {
+    pub async fn upload_avatar(&self, avatar: Bytes) -> Result<VisualTokenView> {
         self.post_raw("/auth/avatar", avatar).await
     }
 }

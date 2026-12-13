@@ -4,4 +4,4 @@ pub mod ids;
 pub use ids::*;
 
 pub mod cursor;
-pub mod viusal;
+pub mod visual;

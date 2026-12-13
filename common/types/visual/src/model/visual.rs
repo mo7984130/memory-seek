@@ -1,15 +1,15 @@
 use common_core::time::DateTime;
 use serde::{Deserialize, Serialize};
-use type_core::{UserId, VisualId, cursor::TimeIdCursor, viusal::VisualTokenStr};
+use type_core::{UserId, VisualId, cursor::TimeIdCursor, visual::VisualTokenView};
 use validator::Validate;
 
 use crate::visual_kind::VisualKind;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct VisualTokens {
-    pub thumbnail: VisualTokenStr,
-    pub preview: VisualTokenStr,
-    pub original: VisualTokenStr,
+    pub thumbnail: VisualTokenView,
+    pub preview: VisualTokenView,
+    pub original: VisualTokenView,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
