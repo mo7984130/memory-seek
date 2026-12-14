@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+type-core.workspace = true
+
 # 图片处理
 image.workspace = true
 # 元信息读取

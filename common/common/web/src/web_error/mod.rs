@@ -1,6 +1,6 @@
 pub mod ext;
 pub mod into_response;
-pub type Result<T> = std::result::Result<T, WebError>;
+pub type WebResult<T> = std::result::Result<T, WebError>;
 
 use std::{borrow::Cow, fmt::Display};
 

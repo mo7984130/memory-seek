@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    Result,
+    ApiResult,
     error::ApiError,
     transport::{Body, ReqBody},
 };
@@ -28,6 +28,7 @@ use crate::{
 
 use tracing::error;
 
+pub mod delete;
 pub mod get;
 pub mod post;
 
@@ -82,8 +83,8 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
 
     async fn exec(
         &self,
-        mut req_builder: impl FnMut() -> Result<Request<ReqBody>>,
-    ) -> Result<Response<Body>> {
+        mut req_builder: impl FnMut() -> ApiResult<Request<ReqBody>>,
+    ) -> ApiResult<Response<Body>> {
         let user_id = self
             .inner
             .storage
@@ -127,12 +128,12 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         Self::ensure_success(resp).await
     }
 
-    async fn exec_no_auth(&self, req: Request<ReqBody>) -> Result<Response<Body>> {
+    async fn exec_no_auth(&self, req: Request<ReqBody>) -> ApiResult<Response<Body>> {
         let resp = self.inner.transport.send(req).await?;
         Self::ensure_success(resp).await
     }
 
-    async fn ensure_success(resp: Response<Body>) -> Result<Response<Body>> {
+    async fn ensure_success(resp: Response<Body>) -> ApiResult<Response<Body>> {
         let status = resp.status();
         if status.is_success() {
             Ok(resp)
@@ -159,7 +160,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         user_id: UserId,
         old_access_token: Option<&str>,
-    ) -> Result<Option<String>> {
+    ) -> ApiResult<Option<String>> {
         let _guard = self.inner.refresh_lock.lock().await;
 
         // 再次检查 Token 是否已经被其他请求刷新
@@ -188,7 +189,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         user_id: UserId,
         refresh_token: String,
-    ) -> Result<(String, DateTime)> {
+    ) -> ApiResult<(String, DateTime)> {
         let req = self
             .request_builder("/auth/token")
             .method(Method::POST)
@@ -211,16 +212,16 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     }
 
     #[inline]
-    pub(crate) fn deserialize<V: DeserializeOwned>(bytes: impl AsRef<[u8]>) -> Result<V> {
+    pub(crate) fn deserialize<V: DeserializeOwned>(bytes: impl AsRef<[u8]>) -> ApiResult<V> {
         serde_json::from_slice::<V>(bytes.as_ref())?.to_ok()
     }
 
     #[inline]
-    pub(crate) fn serialize<V: Serialize + ?Sized>(value: &V) -> Result<Bytes> {
+    pub(crate) fn serialize<V: Serialize + ?Sized>(value: &V) -> ApiResult<Bytes> {
         Ok(Bytes::from(serde_json::to_vec(value)?))
     }
 
-    async fn decode_json<V: DeserializeOwned>(resp: Response<Body>) -> Result<V> {
+    async fn decode_json<V: DeserializeOwned>(resp: Response<Body>) -> ApiResult<V> {
         let body = resp.into_body().collect().await?;
         Ok(Self::deserialize::<SucR<V>>(&body)?.data)
     }

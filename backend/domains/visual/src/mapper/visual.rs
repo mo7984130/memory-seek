@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
-use crate::error::Result;
+use crate::error::{VisualError, VisualResult};
 use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt, types::CursorPage};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, ExprTrait, QueryFilter,
+    QueryOrder, QuerySelect, SelectExt, prelude::Expr,
 };
 use type_core::VisualId;
 use type_visual::{
@@ -12,10 +12,48 @@ use type_visual::{
     model::visual::TimeVisualIdCursor,
 };
 
+// 创建
+pub async fn insert_visual(
+    db: &impl ConnectionTrait,
+    visual: NewVisual,
+) -> VisualResult<VisualRecord> {
+    let model: ActiveModel = visual.into();
+    model
+        .insert(db)
+        .await
+        .into_contextual()
+        .map(VisualRecord::from)?
+        .to_ok()
+}
+
+// 修改
+pub async fn add_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+    Entity::update_many()
+        .col_expr(Column::LikeCount, Expr::col(Column::LikeCount).add(1))
+        .filter(Column::Id.eq(visual_id))
+        .exec(db)
+        .await
+        .into_contextual()?;
+
+    Ok(())
+}
+
+pub async fn sub_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+    Entity::update_many()
+        .col_expr(Column::LikeCount, Expr::col(Column::LikeCount).sub(1))
+        .filter(Column::Id.eq(visual_id))
+        .exec(db)
+        .await
+        .into_contextual()?;
+
+    Ok(())
+}
+
+// 查询
 pub async fn query_by_ids(
     db: &impl ConnectionTrait,
     ids: &[VisualId],
-) -> Result<Vec<VisualRecord>> {
+) -> VisualResult<Vec<VisualRecord>> {
     Entity::find()
         .filter(Column::Id.is_in(ids.iter().copied()))
         .all(db)
@@ -27,7 +65,10 @@ pub async fn query_by_ids(
         .to_ok()
 }
 
-pub async fn exists_by_hash(db: &impl ConnectionTrait, hash: &str) -> Result<Option<VisualId>> {
+pub async fn exists_by_hash(
+    db: &impl ConnectionTrait,
+    hash: &str,
+) -> VisualResult<Option<VisualId>> {
     Entity::find()
         .filter(Column::Hash.eq(hash))
         .select_only()
@@ -42,7 +83,7 @@ pub async fn exists_by_hash(db: &impl ConnectionTrait, hash: &str) -> Result<Opt
 pub async fn exists_by_hashes(
     db: &impl ConnectionTrait,
     hashes: &[String],
-) -> Result<HashSet<String>> {
+) -> VisualResult<HashSet<String>> {
     Entity::find()
         .filter(Column::Hash.is_in(hashes.iter().map(|s| s.as_str())))
         .select_only()
@@ -56,21 +97,11 @@ pub async fn exists_by_hashes(
         .to_ok()
 }
 
-pub async fn insert_visual(db: &impl ConnectionTrait, visual: NewVisual) -> Result<VisualRecord> {
-    let model: ActiveModel = visual.into();
-    model
-        .insert(db)
-        .await
-        .into_contextual()
-        .map(VisualRecord::from)?
-        .to_ok()
-}
-
 pub async fn query_page(
     db: &impl ConnectionTrait,
     cursor: Option<TimeVisualIdCursor>,
     size: u64,
-) -> Result<CursorPage<VisualRecord, TimeVisualIdCursor>> {
+) -> VisualResult<CursorPage<VisualRecord, TimeVisualIdCursor>> {
     let mut query = Entity::find()
         .limit(size + 1)
         .order_by_asc(Column::CreatedAt)
@@ -101,3 +132,18 @@ pub async fn query_page(
         })
         .to_ok()
 }
+
+pub async fn ensure_exist(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+    let exist = Entity::find()
+        .filter(Column::Id.eq(visual_id))
+        .exists(db)
+        .await
+        .into_contextual()?;
+    if !exist {
+        Err(VisualError::VisualNotExist(visual_id))
+    } else {
+        Ok(())
+    }
+}
+
+// 删除

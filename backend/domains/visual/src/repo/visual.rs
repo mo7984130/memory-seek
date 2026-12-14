@@ -1,4 +1,4 @@
-use crate::{error::Result, mapper};
+use crate::{error::VisualResult, mapper};
 use common_core::{
     contextual::ext::{EmitIfErrExt, IntoContextualExt},
     ext::result::ToOkExt,
@@ -38,7 +38,7 @@ impl VisualRepo {
         &self,
         db: &impl ConnectionTrait,
         new_visual: NewVisual,
-    ) -> Result<VisualRecord> {
+    ) -> VisualResult<VisualRecord> {
         let record = mapper::visual::insert_visual(db, new_visual).await?;
         self.cache_default_visual_list
             .invalidate(&constant::RedisKeys::visual::cache_default_visual_list_ids())
@@ -59,7 +59,7 @@ impl VisualRepo {
         db: &impl ConnectionTrait,
         _user_id: UserId,
         visual_ids: &[VisualId],
-    ) -> Result<Vec<Option<VisualRecord>>> {
+    ) -> VisualResult<Vec<Option<VisualRecord>>> {
         let visuals = self
             .cache_visual_info
             .get_or_load_batch(
@@ -77,7 +77,7 @@ impl VisualRepo {
         &self,
         db: &impl ConnectionTrait,
         req: GetVisualListParam,
-    ) -> Result<CursorPage<VisualRecord, TimeVisualIdCursor>> {
+    ) -> VisualResult<CursorPage<VisualRecord, TimeVisualIdCursor>> {
         self.cache_default_visual_list
             .get_or_load(
                 &constant::RedisKeys::visual::cache_default_visual_list_ids(),

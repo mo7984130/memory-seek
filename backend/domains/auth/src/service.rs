@@ -19,7 +19,7 @@ use common_crypto::{
 };
 use common_db::db_transaction;
 use constant::{AuditEventTypes, RedisKeys};
-use media_validator::{MediaMetadata, MediaValidator};
+use media_validator::MediaValidator;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::task;
@@ -493,7 +493,12 @@ impl AuthService {
         .into_contextual()??;
 
         // 上传图片
-        let avatar_key = Self::avatar_file_id(user_id, &metadata);
+        let avatar_key = format!(
+            "avatars/{}/{}.{}",
+            user_id,
+            uuid::Uuid::new_v4().simple(),
+            "webp"
+        );
         state
             .s3_client
             .upload(&avatar_key, &avatar.bytes, metadata.kind.mime_type())
@@ -563,14 +568,3 @@ impl AuthService {
 
 // 删除
 impl AuthService {}
-
-impl AuthService {
-    fn avatar_file_id(user_id: UserId, metadata: &MediaMetadata) -> String {
-        format!(
-            "avatars/{}/{}.{}",
-            user_id,
-            uuid::Uuid::new_v4().simple(),
-            metadata.kind.ext()
-        )
-    }
-}

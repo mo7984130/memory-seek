@@ -29,6 +29,11 @@ words = [
     # deadpool-redis
     "deadpool",
     "STARTTLS",
+    "faststart",
+    "movflags",
+    "yuv",
+    "libsvtav",
+    "crf",
 
     "DRIFTC",
 

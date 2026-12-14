@@ -1,15 +1,14 @@
-use std::sync::Arc;
-
 use async_trait::async_trait;
 use common_core::contextual::{
     ContextualError, Reason,
     ext::{IntoContextualExt, ResultExt},
 };
 use futures_util::TryStreamExt;
+use type_core::visual::VisualFormat;
 use type_visual::visual_token::{ImageTokenType, PREVIEW_WIDTH, THUMBNAIL_WIDTH};
 
 use crate::{
-    error::{Result, VisualError},
+    error::{VisualError, VisualResult},
     process::{VisualDownloadData, VisualProcess},
 };
 
@@ -22,8 +21,8 @@ impl VisualProcess for LocalVisualProcess {
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::ImageTokenType,
-        ext: Arc<str>,
-    ) -> Result<VisualDownloadData> {
+        format: VisualFormat,
+    ) -> VisualResult<VisualDownloadData> {
         match kind {
             ImageTokenType::Thumbnail => {
                 let webp = image_processor::to_webp(
@@ -33,7 +32,7 @@ impl VisualProcess for LocalVisualProcess {
                 .contextual_error(Reason::ProcessError, "处理图像错误")?;
                 Ok(VisualDownloadData::Buffer {
                     bytes: webp.bytes,
-                    ext,
+                    format,
                 })
             }
             ImageTokenType::Preview => {
@@ -44,7 +43,7 @@ impl VisualProcess for LocalVisualProcess {
                 .contextual_error(Reason::ProcessError, "处理图像错误")?;
                 Ok(VisualDownloadData::Buffer {
                     bytes: webp.bytes,
-                    ext,
+                    format,
                 })
             }
             ImageTokenType::Original => {
@@ -63,7 +62,7 @@ impl VisualProcess for LocalVisualProcess {
                     });
                 Ok(VisualDownloadData::Stream {
                     stream: Box::pin(stream),
-                    ext,
+                    format,
                 })
             }
         }

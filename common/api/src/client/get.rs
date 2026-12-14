@@ -5,7 +5,7 @@ use http::{Method, Response};
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
-    Result,
+    ApiResult,
     client::ApiClient,
     storage::Storage,
     transport::{Body, ReqBody, Transport},
@@ -15,7 +15,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     pub async fn get<Res: Send + Sync + DeserializeOwned>(
         &self,
         uri: impl Into<Cow<'static, str>>,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let req = || {
             self.request_builder(&uri)
@@ -30,7 +30,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
         body: Req,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let data = Self::serialize(&body)?;
         let req = || {
@@ -42,7 +42,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         Self::decode_json(self.exec(req).await?).await
     }
 
-    pub async fn get_raw(&self, uri: impl Into<Cow<'static, str>>) -> Result<Response<Body>> {
+    pub async fn get_raw(&self, uri: impl Into<Cow<'static, str>>) -> ApiResult<Response<Body>> {
         let uri = uri.into();
         let req = || {
             self.request_builder(&uri)

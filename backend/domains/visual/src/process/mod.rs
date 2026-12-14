@@ -1,7 +1,7 @@
-use std::{pin::Pin, sync::Arc};
+use std::pin::Pin;
 
 use crate::{
-    error::{Result, VisualError},
+    error::{VisualError, VisualResult},
     process::{local::LocalVisualProcess, oss::OssVisualProcess},
     service::transcode::TranscodeDerivative,
 };
@@ -10,6 +10,7 @@ use bytes::Bytes;
 use common_core::contextual::{ContextualError, ext::IntoContextualExt};
 use futures_util::{Stream, TryStreamExt};
 use serde::{Deserialize, Serialize};
+use type_core::visual::VisualFormat;
 use type_visual::visual_token::{VideoTokenType, VisualTokenKind};
 
 mod local;
@@ -18,11 +19,11 @@ mod oss;
 pub enum VisualDownloadData {
     Buffer {
         bytes: Bytes,
-        ext: Arc<str>,
+        format: VisualFormat,
     },
     Stream {
-        stream: Pin<Box<dyn Stream<Item = Result<Bytes>> + Send>>,
-        ext: Arc<str>,
+        stream: Pin<Box<dyn Stream<Item = VisualResult<Bytes>> + Send>>,
+        format: VisualFormat,
     },
 }
 
@@ -33,14 +34,14 @@ pub trait VisualProcess: Send + Sync + 'static {
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::VisualTokenKind,
-        ext: Arc<str>,
-    ) -> Result<VisualDownloadData> {
+        format: VisualFormat,
+    ) -> VisualResult<VisualDownloadData> {
         match kind {
             VisualTokenKind::Image(image_kind) => {
-                self.process_image(s3, file_id, image_kind, ext).await
+                self.process_image(s3, file_id, image_kind, format).await
             }
             VisualTokenKind::Video(video_kind) => {
-                self.process_video(s3, file_id, video_kind, ext).await
+                self.process_video(s3, file_id, video_kind, format).await
             }
         }
     }
@@ -50,16 +51,16 @@ pub trait VisualProcess: Send + Sync + 'static {
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::ImageTokenType,
-        ext: Arc<str>,
-    ) -> Result<VisualDownloadData>;
+        format: VisualFormat,
+    ) -> VisualResult<VisualDownloadData>;
 
     async fn process_video(
         &self,
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::VideoTokenType,
-        ext: Arc<str>,
-    ) -> Result<VisualDownloadData> {
+        format: VisualFormat,
+    ) -> VisualResult<VisualDownloadData> {
         match kind {
             VideoTokenType::Thumbnail => {
                 let bytes = s3
@@ -70,7 +71,7 @@ pub trait VisualProcess: Send + Sync + 'static {
                     ))
                     .await
                     .into_contextual()?;
-                Ok(VisualDownloadData::Buffer { bytes, ext })
+                Ok(VisualDownloadData::Buffer { bytes, format })
             }
             VideoTokenType::Preview => {
                 let bytes = s3
@@ -81,7 +82,7 @@ pub trait VisualProcess: Send + Sync + 'static {
                     ))
                     .await
                     .into_contextual()?;
-                Ok(VisualDownloadData::Buffer { bytes, ext })
+                Ok(VisualDownloadData::Buffer { bytes, format })
             }
             VideoTokenType::Original => {
                 let stream = s3
@@ -99,7 +100,7 @@ pub trait VisualProcess: Send + Sync + 'static {
                     });
                 Ok(VisualDownloadData::Stream {
                     stream: Box::pin(stream),
-                    ext,
+                    format,
                 })
             }
         }

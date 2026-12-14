@@ -14,18 +14,18 @@ use type_visual::model::visual::{
 };
 use validator::Validate;
 
-use crate::Result;
+use crate::ApiResult;
 use crate::client::ApiClient;
 use crate::error::ApiError;
 use crate::storage::Storage;
 use crate::transport::{Body, StreamFactory, Transport};
 
 impl<T: Transport, S: Storage> ApiClient<T, S> {
-    pub async fn get_visual_info(&self, visual_id: VisualId) -> Result<VisualView> {
+    pub async fn get_visual_info(&self, visual_id: VisualId) -> ApiResult<VisualView> {
         self.get(format!("/visual/{}", visual_id)).await
     }
 
-    pub async fn upload_visual(&self, path: impl Into<PathBuf>) -> Result<VisualView> {
+    pub async fn upload_visual(&self, path: impl Into<PathBuf>) -> ApiResult<VisualView> {
         let path = path.into();
         let fac: StreamFactory = Arc::new(move || {
             let path = path.clone();
@@ -45,7 +45,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         self.post_stream("/visual", fac).await
     }
 
-    pub async fn exists_by_hashes(&self, req: ExistsByHashesParam) -> Result<Vec<bool>> {
+    pub async fn exists_by_hashes(&self, req: ExistsByHashesParam) -> ApiResult<Vec<bool>> {
         req.validate()?;
 
         self.post("/visual/exists-by-hashes", req).await
@@ -55,19 +55,19 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         blake3::hash(bytes).to_string()
     }
 
-    pub async fn get_visual_list(&self) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+    pub async fn get_visual_list(&self) -> ApiResult<CursorPage<VisualView, TimeVisualIdCursor>> {
         self.get("/visual").await
     }
 
     pub async fn query_visual_list(
         &self,
         req: GetVisualListParam,
-    ) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+    ) -> ApiResult<CursorPage<VisualView, TimeVisualIdCursor>> {
         req.validate()?;
         self.query("/visual", req).await
     }
 
-    pub async fn download(&self, token_str: &VisualTokenView) -> Result<Body> {
+    pub async fn download(&self, token_str: &VisualTokenView) -> ApiResult<Body> {
         self.get_raw(format!("/visual/token/{}", token_str))
             .await?
             .into_body()

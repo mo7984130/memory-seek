@@ -1,6 +1,10 @@
 use common_core::time::DateTime;
 use serde::{Deserialize, Serialize};
-use type_core::{UserId, VisualId, cursor::TimeIdCursor, visual::VisualTokenView};
+use type_core::{
+    UserId, VisualId,
+    cursor::TimeIdCursor,
+    visual::{VisualFormat, VisualTokenView},
+};
 use validator::Validate;
 
 use crate::visual_kind::VisualKind;
@@ -21,7 +25,7 @@ pub struct VisualView {
     pub size: u64,
     pub created_at: DateTime,
     pub kind: VisualKind,
-    pub ext: String,
+    pub format: VisualFormat,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub duration_ms: u64,
     pub is_liked: bool,

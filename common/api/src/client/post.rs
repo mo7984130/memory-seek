@@ -6,7 +6,7 @@ use http::Method;
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
-    Result,
+    ApiResult,
     client::ApiClient,
     storage::Storage,
     transport::{ReqBody, StreamFactory, Transport},
@@ -17,7 +17,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
         body: Req,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let data = Self::serialize(&body)?;
         let req = || {
@@ -32,7 +32,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     pub async fn post_empty<Res: Send + Sync + DeserializeOwned>(
         &self,
         uri: impl Into<Cow<'static, str>>,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let req = || {
             self.request_builder(&uri)
@@ -47,7 +47,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
         body: Bytes,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let req = || {
             self.request_builder(&uri)
@@ -62,7 +62,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
         stream: StreamFactory,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let uri = uri.into();
         let body = ReqBody::Stream(stream);
         let req = || {
@@ -78,7 +78,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         &self,
         uri: impl Into<Cow<'static, str>>,
         body: Req,
-    ) -> Result<Res> {
+    ) -> ApiResult<Res> {
         let req = self
             .request_builder(&uri.into())
             .method(Method::POST)

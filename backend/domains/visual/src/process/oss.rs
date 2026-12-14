@@ -1,8 +1,7 @@
-use std::sync::Arc;
-
 use async_trait::async_trait;
 use common_core::contextual::{ContextualError, ext::IntoContextualExt};
 use futures_util::TryStreamExt;
+use type_core::visual::VisualFormat;
 use type_visual::visual_token::{
     ImageTokenType, PREVIEW_WEBP_QUALITY, PREVIEW_WIDTH, THUMBNAIL_WEBP_QUALITY, THUMBNAIL_WIDTH,
 };
@@ -21,8 +20,8 @@ impl VisualProcess for OssVisualProcess {
         s3: &s3_client::S3Client,
         file_id: &str,
         kind: type_visual::visual_token::ImageTokenType,
-        ext: Arc<str>,
-    ) -> crate::error::Result<super::VisualDownloadData> {
+        format: VisualFormat,
+    ) -> crate::error::VisualResult<super::VisualDownloadData> {
         match kind {
             ImageTokenType::Thumbnail => {
                 let param = format!(
@@ -33,7 +32,7 @@ impl VisualProcess for OssVisualProcess {
                     .download_with_process(file_id, param)
                     .await
                     .into_contextual()?;
-                Ok(VisualDownloadData::Buffer { bytes, ext })
+                Ok(VisualDownloadData::Buffer { bytes, format })
             }
             ImageTokenType::Preview => {
                 let param = format!(
@@ -44,7 +43,7 @@ impl VisualProcess for OssVisualProcess {
                     .download_with_process(file_id, param)
                     .await
                     .into_contextual()?;
-                Ok(VisualDownloadData::Buffer { bytes, ext })
+                Ok(VisualDownloadData::Buffer { bytes, format })
             }
             ImageTokenType::Original => {
                 let stream = s3
@@ -62,7 +61,7 @@ impl VisualProcess for OssVisualProcess {
                     });
                 Ok(VisualDownloadData::Stream {
                     stream: Box::pin(stream),
-                    ext,
+                    format,
                 })
             }
         }

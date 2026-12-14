@@ -6,6 +6,7 @@ use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::prelude::*;
 use sea_orm::{ActiveModelBehavior, DeriveEntityModel, DeriveRelation, EnumIter};
 use serde::{Deserialize, Serialize};
+use type_core::visual::VisualFormat;
 use type_core::{UserId, VisualId};
 
 use crate::model::visual::VisualView;
@@ -44,8 +45,8 @@ pub struct Model {
     /// OSS文件ID
     pub file_id: String,
 
-    /// 文件格式(后缀)
-    pub ext: String,
+    /// 文件格式
+    pub format: VisualFormat,
 
     /// 喜欢的总数
     pub like_count: i64,
@@ -74,7 +75,7 @@ pub struct VisualRecord {
     pub duration_ms: u64,
     pub hash: String,
     pub file_id: String,
-    pub ext: String,
+    pub format: VisualFormat,
     pub like_count: u64,
     pub comment_count: u64,
     pub created_at: DateTime,
@@ -93,7 +94,7 @@ impl From<Model> for VisualRecord {
             kind: value.kind,
             hash: value.hash,
             file_id: value.file_id,
-            ext: value.ext,
+            format: value.format,
             comment_count: value.comment_count as u64,
             like_count: value.like_count as u64,
             created_at: value.created_at,
@@ -114,7 +115,7 @@ impl VisualView {
             record.file_id,
             viewer_id,
             token_cipher,
-            record.ext.clone(),
+            record.format,
         )?;
         Self {
             id: record.id,
@@ -124,7 +125,7 @@ impl VisualView {
             size: record.size,
             created_at: record.created_at,
             kind: record.kind,
-            ext: record.ext,
+            format: record.format,
             duration_ms: record.duration_ms,
             is_liked,
             tokens,
@@ -142,7 +143,7 @@ pub struct NewVisual {
     pub duration_ms: u64,
     pub hash: String,
     pub file_id: String,
-    pub ext: String,
+    pub format: VisualFormat,
 }
 impl From<NewVisual> for ActiveModel {
     fn from(val: NewVisual) -> Self {
@@ -155,7 +156,7 @@ impl From<NewVisual> for ActiveModel {
             kind: Set(val.kind),
             hash: Set(val.hash),
             file_id: Set(val.file_id),
-            ext: Set(val.ext),
+            format: Set(val.format),
             id: NotSet,
             like_count: Set(0),
             comment_count: Set(0),

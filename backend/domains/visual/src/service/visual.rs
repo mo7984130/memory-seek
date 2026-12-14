@@ -1,10 +1,13 @@
 use std::{path::Path, sync::Arc};
 
 use crate::{
-    error::{Result, VisualError},
+    error::{VisualError, VisualResult},
     mapper,
     process::VisualDownloadData,
-    service::transcode::{TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload},
+    service::{
+        self,
+        transcode::{TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload},
+    },
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
@@ -41,7 +44,7 @@ pub async fn get_visual_info(
     state: Arc<VisualState>,
     user_id: UserId,
     visual_id: VisualId,
-) -> Result<VisualView> {
+) -> VisualResult<VisualView> {
     load_visuals_info(state, user_id, &[visual_id])
         .await?
         .pop()
@@ -56,17 +59,18 @@ async fn load_visuals_info(
     state: Arc<VisualState>,
     user_id: UserId,
     visual_ids: &[VisualId],
-) -> Result<Vec<VisualView>> {
+) -> VisualResult<Vec<VisualView>> {
     let visuals = state
         .visual_repo
         .load_visual_records(&state.db, user_id, visual_ids)
         .await?;
+    let is_liked = service::visual_like::is_liked(&state, user_id, visual_ids).await?;
     let views = visuals
         .into_iter()
         .flatten()
         .map(|record| {
-            // todo like
-            VisualView::from_record(record, user_id, false, &state.token_cipher)
+            let id = record.id;
+            VisualView::from_record(record, user_id, is_liked.contains(&id), &state.token_cipher)
         })
         .collect::<std::result::Result<Vec<_>, ContextualError>>()?;
 
@@ -82,7 +86,7 @@ pub async fn upload_visual(
     state: &VisualState,
     user_id: UserId,
     stream: impl Stream<Item = std::result::Result<Bytes, VisualError>>,
-) -> Result<VisualView> {
+) -> VisualResult<VisualView> {
     let stream = std::pin::pin!(stream);
     let mut stream = stream;
 
@@ -138,7 +142,7 @@ async fn do_upload(
     user_id: UserId,
     file_path: &Path,
     hash: String,
-) -> Result<VisualView> {
+) -> VisualResult<VisualView> {
     // 效验文件
     let metadata = MediaValidator::validate_file_by_path(file_path)
         .map_err(|err| VisualError::MediaValidateFail(err.to_string()))?;
@@ -157,7 +161,7 @@ async fn do_upload(
             MediaKind::Image(_) => type_visual::visual_kind::VisualKind::Image,
             MediaKind::Video(_) => type_visual::visual_kind::VisualKind::Video,
         },
-        ext: metadata.kind.ext().to_string(),
+        format: metadata.kind.format(),
         duration_ms: metadata.duration_ms.unwrap_or(0),
         hash,
         file_id: file_id.clone(),
@@ -246,7 +250,7 @@ pub async fn exists_by_hashes(
     state: &VisualState,
     user_id: UserId,
     req: ExistsByHashesParam,
-) -> Result<Vec<bool>> {
+) -> VisualResult<Vec<bool>> {
     let exists_set = mapper::visual::exists_by_hashes(&state.db, &req.hashes).await?;
 
     let exists = req
@@ -267,7 +271,7 @@ pub async fn get_visual_list(
     state: &VisualState,
     user_id: UserId,
     req: GetVisualListParam,
-) -> Result<CursorPage<VisualView, TimeVisualIdCursor>> {
+) -> VisualResult<CursorPage<VisualView, TimeVisualIdCursor>> {
     let page = if req.is_default() {
         // 当是默认首页时, 使用缓存
         state
@@ -279,22 +283,27 @@ pub async fn get_visual_list(
         mapper::visual::query_page(&state.db, req.cursor, req.size).await?
     };
 
-    // todo liked
+    let visual_ids: Vec<VisualId> = page.records.iter().map(|record| record.id).collect();
+    let is_liked = service::visual_like::is_liked(state, user_id, &visual_ids).await?;
     let page = page.try_map_entity(|record| {
-        VisualView::from_record(record, user_id, false, &state.token_cipher)
+        let is_like = is_liked.contains(&record.id);
+        VisualView::from_record(record, user_id, is_like, &state.token_cipher)
     })?;
 
     Ok(page)
 }
 
 #[tracing::instrument(skip_all)]
-pub async fn download_visual(state: &VisualState, token_str: &str) -> Result<VisualDownloadData> {
+pub async fn download_visual(
+    state: &VisualState,
+    token_str: &str,
+) -> VisualResult<VisualDownloadData> {
     let token = VisualToken::decrypt(&state.token_cipher, token_str)
         .ok_or(VisualError::BadVisualTokenStr)?;
 
     let data = state
         .visual_process
-        .process(&state.s3_client, &token.file_id, token.kind, token.ext)
+        .process(&state.s3_client, &token.file_id, token.kind, token.format)
         .await?;
 
     Ok(data)

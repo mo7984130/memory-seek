@@ -7,6 +7,7 @@ use std::{
 use bytes::Bytes;
 use image::{ImageError, ImageFormat};
 use nom_exif::{MediaParser, MediaSource, TrackInfoTag};
+use type_core::visual::VisualFormat;
 
 pub const IMAGE_MAX_SIZE: u64 = 32 * 1024 * 1024;
 pub const VIDEO_MAX_SIZE: u64 = 1024 * 1024 * 1024;
@@ -36,90 +37,40 @@ type Error = MediaValidatorError;
 type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ImageMediaKind {
-    format: ImageFormat,
-    ext: &'static str,
-    mime_type: &'static str,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VideoMediaKind {
-    ext: &'static str,
-    mime_type: &'static str,
+pub enum MediaKind {
+    Image(VisualFormat),
+    Video(VisualFormat),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MediaKind {
-    Image(ImageMediaKind),
-    Video(VideoMediaKind),
-}
 impl MediaKind {
-    pub fn limit(&self) -> u64 {
+    pub const JPEG: Self = Self::Image(VisualFormat::Jpeg);
+    pub const PNG: Self = Self::Image(VisualFormat::Png);
+    pub const WEBP: Self = Self::Image(VisualFormat::Webp);
+
+    pub const MP4: Self = Self::Video(VisualFormat::Mp4);
+    pub const MOV: Self = Self::Video(VisualFormat::Mov);
+    pub const WEBM: Self = Self::Video(VisualFormat::Webm);
+    pub const MKV: Self = Self::Video(VisualFormat::Mkv);
+
+    pub fn limit(self) -> u64 {
         match self {
             Self::Image(_) => IMAGE_MAX_SIZE,
             Self::Video(_) => VIDEO_MAX_SIZE,
         }
     }
 
-    pub fn from_ext(ext: &str) -> Option<Self> {
-        match ext {
-            "jpg" | "jpeg" => Some(Self::JPEG),
-            "png" => Some(Self::PNG),
-            "webp" => Some(Self::WEBP),
-            "mp4" => Some(Self::MP4),
-            "mov" => Some(Self::MOV),
-            "webm" => Some(Self::WEBM),
-            "mkv" => Some(Self::MKV),
-            _ => None,
-        }
-    }
-}
-
-impl MediaKind {
-    pub const JPEG: Self = Self::Image(ImageMediaKind {
-        ext: "jpg",
-        mime_type: "image/jpeg",
-        format: ImageFormat::Jpeg,
-    });
-    pub const PNG: Self = Self::Image(ImageMediaKind {
-        ext: "png",
-        mime_type: "image/png",
-        format: ImageFormat::Png,
-    });
-    pub const WEBP: Self = Self::Image(ImageMediaKind {
-        ext: "webp",
-        mime_type: "image/webp",
-        format: ImageFormat::WebP,
-    });
-
-    pub const MP4: Self = Self::Video(VideoMediaKind {
-        ext: "mp4",
-        mime_type: "video/mp4",
-    });
-    pub const MOV: Self = Self::Video(VideoMediaKind {
-        ext: "mov",
-        mime_type: "video/quicktime",
-    });
-    pub const WEBM: Self = Self::Video(VideoMediaKind {
-        ext: "webm",
-        mime_type: "video/webm",
-    });
-    pub const MKV: Self = Self::Video(VideoMediaKind {
-        ext: "mkv",
-        mime_type: "video/x-matroska",
-    });
-
-    pub fn ext(&self) -> &'static str {
+    pub fn format(self) -> VisualFormat {
         match self {
-            Self::Image(k) => k.ext,
-            Self::Video(k) => k.ext,
+            Self::Image(format) | Self::Video(format) => format,
         }
     }
 
-    pub fn mime_type(&self) -> &'static str {
-        match self {
-            Self::Image(k) => k.mime_type,
-            Self::Video(k) => k.mime_type,
-        }
+    pub fn ext(self) -> &'static str {
+        self.format().ext()
+    }
+
+    pub fn mime_type(self) -> &'static str {
+        self.format().mime_type()
     }
 }
 
@@ -235,27 +186,28 @@ impl MediaValidator {
 
     fn do_validate_image<R: BufRead + Seek>(
         reader: R,
-        kind: ImageMediaKind,
+        format: VisualFormat,
         size: u64,
     ) -> Result<MediaMetadata> {
         if size > IMAGE_MAX_SIZE {
             return Err(Error::TooLarge(IMAGE_MAX_SIZE / 1024 / 1024));
         }
 
+        let image_format = image_format(format).ok_or(Error::UnsupportedType)?;
         let (width, height) =
-            image::ImageReader::with_format(reader, kind.format).into_dimensions()?;
+            image::ImageReader::with_format(reader, image_format).into_dimensions()?;
 
         Ok(MediaMetadata {
             width,
             height,
             duration_ms: None,
             size,
-            kind: MediaKind::Image(kind),
+            kind: MediaKind::Image(format),
         })
     }
 
     fn do_validate_video<R: Read>(
-        kind: VideoMediaKind,
+        format: VisualFormat,
         media_source: MediaSource<R>,
         size: u64,
     ) -> Result<MediaMetadata> {
@@ -286,7 +238,7 @@ impl MediaValidator {
             height,
             duration_ms: Some(duration_ms),
             size,
-            kind: MediaKind::Video(kind),
+            kind: MediaKind::Video(format),
         })
     }
 }
@@ -308,4 +260,13 @@ fn read_full<R: Read>(reader: &mut R, buf: &mut [u8]) -> Result<usize> {
         }
     }
     Ok(read)
+}
+
+fn image_format(format: VisualFormat) -> Option<ImageFormat> {
+    match format {
+        VisualFormat::Jpeg => Some(ImageFormat::Jpeg),
+        VisualFormat::Png => Some(ImageFormat::Png),
+        VisualFormat::Webp => Some(ImageFormat::WebP),
+        _ => None,
+    }
 }

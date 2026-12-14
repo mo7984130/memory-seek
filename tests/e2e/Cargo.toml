@@ -28,6 +28,5 @@ serde_json.workspace = true
 thiserror.workspace = true
 # uuid
 uuid.workspace = true
-short-uuid.workspace = true
 # 字节
 bytes.workspace = true

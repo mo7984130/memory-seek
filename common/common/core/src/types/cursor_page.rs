@@ -125,6 +125,13 @@ impl<T, C> CursorPage<T, C> {
             total_count,
         }
     }
+
+    #[inline]
+    pub fn append(&mut self, next: CursorPage<T, C>) {
+        self.records.extend(next.records);
+        self.has_more = next.has_more;
+        self.next_cursor = next.next_cursor;
+    }
 }
 
 impl<T> CursorPage<T, ()> {
