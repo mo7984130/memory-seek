@@ -50,7 +50,7 @@ impl FromRegistry for AppState {
         feature = "token_cipher",
     )))]
     fn from_registry(
-        _registry: &common_core::type_registry::TypeRegistry,
+        registry: &common_core::type_registry::TypeRegistry,
     ) -> Result<Self, common_core::contextual::ContextualError> {
         use common_core::type_registry::GetDepExt;
         Ok(Self {
