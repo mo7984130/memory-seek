@@ -1,5 +1,5 @@
 use crate::config::Config;
-use crate::error::Result;
+use crate::error::AppResult;
 use crate::state::router::{Nav, NavState};
 use gpui_kit::div;
 use gpui_kit::{
@@ -15,7 +15,7 @@ pub struct Root {
 }
 
 impl Root {
-    pub fn new(window: &mut Window, cx: &mut App) -> Result<Self> {
+    pub fn new(window: &mut Window, cx: &mut App) -> AppResult<Self> {
         let config = Config::new(window, cx)?;
         let title_bar = cx.new(|_| TitleBar::new(config));
         let nav = cx.global::<NavState>().nav.clone();

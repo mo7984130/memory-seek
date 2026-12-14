@@ -3,7 +3,7 @@ use gpui_kit::{App, AppContext, Context, Entity, Global};
 use serde::{Deserialize, Serialize};
 use type_auth::{LoginResponse, UserInfo};
 
-use crate::{config::dir, error::Error, ext::SpawnTaskExt, libs::client::Client};
+use crate::{config::dir, error::AppError, ext::SpawnTaskExt, libs::client::Client};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 enum AuthStatus {
@@ -34,7 +34,7 @@ pub struct Session {
     status: DeferredFile<AuthStatus>,
 }
 impl Session {
-    fn new(cx: &mut App) -> Result<Entity<Self>, Error> {
+    fn new(cx: &mut App) -> Result<Entity<Self>, AppError> {
         let client = cx.global::<Client>().clone();
         let status = DeferredFile::load(dir::config_dir().join("info.json"))?;
         let this = cx.new(|_cx| Self { client, status });
@@ -56,6 +56,11 @@ impl Session {
     pub fn login(&mut self, cx: &mut Context<Self>, resp: LoginResponse) {
         self.status.update(|status| status.set_user(resp.user));
 
+        cx.notify();
+    }
+
+    pub fn reset(&mut self, cx: &mut Context<Self>) {
+        self.status.update(|status| *status = AuthStatus::LoggedOut);
         cx.notify();
     }
 
@@ -82,7 +87,7 @@ pub struct SessionState {
 }
 impl Global for SessionState {}
 impl SessionState {
-    pub fn load(cx: &mut App) -> Result<(), Error> {
+    pub fn init(cx: &mut App) -> Result<(), AppError> {
         let session = Session::new(cx)?;
         let this = Self { session };
         cx.set_global(this);

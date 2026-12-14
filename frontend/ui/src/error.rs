@@ -9,17 +9,20 @@ use gpui_kit::{
     },
 };
 use tracing::error;
+use type_core::visual::VisualFormat;
 
 #[derive(Debug, thiserror::Error)]
-pub enum Error {
+pub enum AppError {
     #[error("启动时错误: {0}")]
     Start(Box<dyn std::error::Error + Send + Sync + 'static>),
     #[error("{0}")]
     Api(#[from] api::error::ApiError),
-    #[error("保存文件错误: {0}")]
+    #[error("不支持的影像类型: {0}")]
+    UnsupportVisualFormat(VisualFormat),
+    #[error("文件错误: {0}")]
     Storage(#[from] DeferredFileError),
 }
-pub type Result<T> = std::result::Result<T, Error>;
+pub type AppResult<T> = std::result::Result<T, AppError>;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Severity {
@@ -75,7 +78,7 @@ impl Notice {
 pub trait NotifyExt {
     fn notify(self, msg: impl AsRef<str>, window: &mut Window, cx: &mut App);
 }
-impl<T, E: Into<Error>> NotifyExt for std::result::Result<T, E> {
+impl<T, E: Into<AppError>> NotifyExt for std::result::Result<T, E> {
     fn notify(self, msg: impl AsRef<str>, window: &mut Window, cx: &mut App) {
         if let Err(e) = self {
             let e = e.into();

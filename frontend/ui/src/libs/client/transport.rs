@@ -1,6 +1,6 @@
 use std::{
     pin::Pin,
-    sync::{Arc, OnceLock},
+    sync::Arc,
     task::{Context, Poll},
 };
 
@@ -10,18 +10,9 @@ use api::{
 };
 use bytes::Bytes;
 use http_body::{Frame, SizeHint};
-use tokio::runtime::{Handle, Runtime};
+use tokio::runtime::Handle;
 
-static TOKIO_RUNTIME: OnceLock<Runtime> = OnceLock::new();
-fn runtime() -> &'static Runtime {
-    TOKIO_RUNTIME.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(1)
-            .enable_all()
-            .build()
-            .expect("初始化Tokio运行时失败")
-    })
-}
+use crate::libs::tokio::tokio_runtime;
 
 struct RuntimeBody {
     inner: api::transport::Body,
@@ -56,7 +47,7 @@ pub struct TokioRuntimeTransport {
 
 impl Default for TokioRuntimeTransport {
     fn default() -> Self {
-        let handle = runtime().handle().clone();
+        let handle = tokio_runtime().handle().clone();
 
         let inner = {
             let _guard = handle.enter();
@@ -64,15 +55,6 @@ impl Default for TokioRuntimeTransport {
         };
 
         Self { inner, handle }
-    }
-}
-
-impl TokioRuntimeTransport {
-    pub fn new(client: reqwest::Client) -> Self {
-        Self {
-            inner: Arc::new(ReqwestTransport::new(client)),
-            handle: runtime().handle().clone(),
-        }
     }
 }
 

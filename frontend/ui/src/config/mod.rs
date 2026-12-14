@@ -1,6 +1,6 @@
 use crate::{
     config::theme_mode::ThemeMode,
-    error::{NotifyExt, Result},
+    error::{AppResult, NotifyExt},
 };
 use common_core::util::DeferredFile;
 use gpui_kit::{App, AppContext, Entity, Window};
@@ -18,7 +18,7 @@ pub struct Config {
     store: DeferredFile<AppConfig>,
 }
 impl Config {
-    pub fn new(window: &mut Window, cx: &mut App) -> Result<Entity<Self>> {
+    pub fn new(window: &mut Window, cx: &mut App) -> AppResult<Entity<Self>> {
         let config = Self {
             store: DeferredFile::load(dir::config_dir().join("config.json"))?,
         };

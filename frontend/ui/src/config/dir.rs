@@ -12,3 +12,7 @@ pub fn config_dir() -> &'static Path {
 // pub fn data_dir() -> &'static Path {
 //     PROJECT_DIRS.data_dir()
 // }
+
+// pub fn cache_dir() -> &'static Path {
+//     PROJECT_DIRS.cache_dir()
+// }

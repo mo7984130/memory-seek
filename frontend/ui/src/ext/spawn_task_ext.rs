@@ -1,5 +1,5 @@
 use crate::{
-    error::{Notice, Result},
+    error::{AppResult, Notice},
     libs::error_enter::ErrorCenter,
 };
 use gpui_kit::{AsyncApp, AsyncWindowContext, Context, Task, WeakEntity, Window};
@@ -7,7 +7,7 @@ use gpui_kit::{AsyncApp, AsyncWindowContext, Context, Task, WeakEntity, Window};
 pub trait SpawnTaskExt<T: 'static> {
     fn spawn_task<F>(&self, task: F) -> Task<()>
     where
-        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) -> Result<()> + 'static;
+        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) -> AppResult<()> + 'static;
 
     // /// 窗口无关任务：`finish` 自己决定写状态、内联展示或交给 ErrorCenter
     // #[must_use]
@@ -19,14 +19,14 @@ pub trait SpawnTaskExt<T: 'static> {
     /// 窗口绑定任务：`finish` 里可以直接 toast
     fn spawn_task_in<F, C>(&self, window: &Window, task: F, finish: C) -> Task<()>
     where
-        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncWindowContext) -> Result<()> + 'static,
+        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncWindowContext) -> AppResult<()> + 'static,
         C: FnOnce(&mut T, &mut Window, &mut Context<T>, bool) + 'static;
 }
 
 impl<T: 'static> SpawnTaskExt<T> for Context<'_, T> {
     fn spawn_task<F>(&self, task: F) -> Task<()>
     where
-        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) -> Result<()> + 'static,
+        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncApp) -> AppResult<()> + 'static,
     {
         self.spawn(async move |this, cx| {
             let result = task(this.clone(), cx).await;
@@ -59,7 +59,7 @@ impl<T: 'static> SpawnTaskExt<T> for Context<'_, T> {
 
     fn spawn_task_in<F, C>(&self, window: &Window, task: F, finish: C) -> Task<()>
     where
-        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncWindowContext) -> Result<()> + 'static,
+        F: AsyncFnOnce(WeakEntity<T>, &mut AsyncWindowContext) -> AppResult<()> + 'static,
         C: FnOnce(&mut T, &mut Window, &mut Context<T>, bool) + 'static,
     {
         self.spawn_in(window, async move |this, cx| {

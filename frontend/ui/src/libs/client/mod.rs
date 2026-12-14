@@ -1,45 +1,41 @@
 mod transport;
 use std::ops::Deref;
 
-use crate::{
-    config::dir,
-    error::{Error, Result},
-};
+use crate::{config::dir, error::AppResult};
 use api::{client::ApiClient, config::ApiConfig, storage::impls::FileStorage};
 use gpui_kit::{App, Global};
+use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tracing::error;
 pub use transport::TokioRuntimeTransport;
 
 #[derive(Clone)]
-pub struct Client(ApiClient<TokioRuntimeTransport, FileStorage>);
+pub struct Client {
+    api: ApiClient<TokioRuntimeTransport, FileStorage>,
+}
 impl Global for Client {}
 impl Deref for Client {
     type Target = ApiClient<TokioRuntimeTransport, FileStorage>;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.api
     }
 }
 impl Client {
-    pub fn init(cx: &mut App) -> Result<()> {
+    pub fn init(cx: &mut App) -> AppResult<UnboundedReceiver<()>> {
         let client = ApiClient::new(
             ApiConfig::default(),
-            TokioRuntimeTransport::new(
-                reqwest::Client::builder()
-                    .proxy(reqwest::Proxy::all("http://localhost:8000").map_err(|e| {
-                        error!("代理错误: {:?}", e);
-                        Error::Start(Box::new(e))
-                    })?)
-                    .build()
-                    .map_err(|e| {
-                        error!("构建请求器错误: {:?}", e);
-                        Error::Start(Box::new(e))
-                    })?,
-            ),
+            TokioRuntimeTransport::default(),
             FileStorage::new(dir::config_dir().join("cred.json"))?,
         );
-        let this = Self(client);
+        let (tx, rx) = mpsc::unbounded_channel();
+        client.register_unauth_callback(move || match tx.send(()) {
+            Ok(_) => {}
+            Err(err) => {
+                error!("发送未登录回调失败: {}", err);
+            }
+        });
+        let this = Self { api: client };
         cx.set_global(this);
-        Ok(())
+        Ok(rx)
     }
 }
