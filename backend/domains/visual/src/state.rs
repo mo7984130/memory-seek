@@ -15,8 +15,8 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::Semaphore;
 
 use crate::{
-    config::VisualConfig, process::VisualProcess, repo::visual::VisualRepo,
-    service::transcode::VideoTranscodeHandler,
+    config::VisualConfig, process::VisualProcess, transcode::VideoTranscodeHandler,
+    visual::VisualRepo,
 };
 
 pub struct VisualState {

@@ -17,7 +17,7 @@ impl UploadParam {
         let stream = ReaderStream::new(file)
             .map_err(|err| VisualError::Internal(ContextualError::from(err)));
 
-        visual::service::visual::upload_visual(&state.visual_state, UserId(1), stream).await?;
+        visual::visual::upload_visual(&state.visual_state, UserId(1), stream).await?;
         Ok(())
     }
 }

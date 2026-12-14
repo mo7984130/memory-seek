@@ -6,14 +6,14 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, ExprTrait, QueryFilter,
     QueryOrder, QuerySelect, SelectExt, prelude::Expr,
 };
-use type_core::VisualId;
+use type_core::{UserId, VisualId};
 use type_visual::{
     entity::viusal::{ActiveModel, Column, Entity, NewVisual, VisualRecord},
     model::visual::TimeVisualIdCursor,
 };
 
 // 创建
-pub async fn insert_visual(
+pub(super) async fn insert_visual(
     db: &impl ConnectionTrait,
     visual: NewVisual,
 ) -> VisualResult<VisualRecord> {
@@ -27,7 +27,10 @@ pub async fn insert_visual(
 }
 
 // 修改
-pub async fn add_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+pub(super) async fn add_like_count(
+    db: &impl ConnectionTrait,
+    visual_id: VisualId,
+) -> VisualResult<()> {
     Entity::update_many()
         .col_expr(Column::LikeCount, Expr::col(Column::LikeCount).add(1))
         .filter(Column::Id.eq(visual_id))
@@ -38,7 +41,10 @@ pub async fn add_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> V
     Ok(())
 }
 
-pub async fn sub_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+pub(super) async fn sub_like_count(
+    db: &impl ConnectionTrait,
+    visual_id: VisualId,
+) -> VisualResult<()> {
     Entity::update_many()
         .col_expr(Column::LikeCount, Expr::col(Column::LikeCount).sub(1))
         .filter(Column::Id.eq(visual_id))
@@ -50,7 +56,7 @@ pub async fn sub_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> V
 }
 
 // 查询
-pub async fn query_by_ids(
+pub(super) async fn query_by_ids(
     db: &impl ConnectionTrait,
     ids: &[VisualId],
 ) -> VisualResult<Vec<VisualRecord>> {
@@ -65,7 +71,7 @@ pub async fn query_by_ids(
         .to_ok()
 }
 
-pub async fn exists_by_hash(
+pub(super) async fn exists_by_hash(
     db: &impl ConnectionTrait,
     hash: &str,
 ) -> VisualResult<Option<VisualId>> {
@@ -80,7 +86,7 @@ pub async fn exists_by_hash(
         .to_ok()
 }
 
-pub async fn exists_by_hashes(
+pub(super) async fn exists_by_hashes(
     db: &impl ConnectionTrait,
     hashes: &[String],
 ) -> VisualResult<HashSet<String>> {
@@ -97,7 +103,7 @@ pub async fn exists_by_hashes(
         .to_ok()
 }
 
-pub async fn query_page(
+pub(super) async fn query_page(
     db: &impl ConnectionTrait,
     cursor: Option<TimeVisualIdCursor>,
     size: u64,
@@ -133,7 +139,10 @@ pub async fn query_page(
         .to_ok()
 }
 
-pub async fn ensure_exist(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
+pub(super) async fn ensure_exist(
+    db: &impl ConnectionTrait,
+    visual_id: VisualId,
+) -> VisualResult<()> {
     let exist = Entity::find()
         .filter(Column::Id.eq(visual_id))
         .exists(db)
@@ -147,3 +156,17 @@ pub async fn ensure_exist(db: &impl ConnectionTrait, visual_id: VisualId) -> Vis
 }
 
 // 删除
+pub(super) async fn delete(
+    db: &impl ConnectionTrait,
+    user_id: UserId,
+    visual_id: VisualId,
+) -> VisualResult<bool> {
+    let rows = Entity::delete_many()
+        .filter(Column::Id.eq(visual_id))
+        .filter(Column::OwnerId.eq(user_id))
+        .exec(db)
+        .await
+        .into_contextual()?
+        .rows_affected;
+    Ok(rows != 0)
+}

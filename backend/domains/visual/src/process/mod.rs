@@ -3,7 +3,7 @@ use std::pin::Pin;
 use crate::{
     error::{VisualError, VisualResult},
     process::{local::LocalVisualProcess, oss::OssVisualProcess},
-    service::transcode::TranscodeDerivative,
+    transcode::TranscodeDerivative,
 };
 use async_trait::async_trait;
 use bytes::Bytes;

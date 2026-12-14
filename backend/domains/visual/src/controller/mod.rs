@@ -47,6 +47,7 @@ impl From<VisualError> for WebError {
             VisualError::BadVisualTokenStr => WebError::bad_request(value.to_string()),
             VisualError::AlreadyLike(_) => WebError::bad_request(value.to_string()),
             VisualError::NotReadyLike(_) => WebError::bad_request(value.to_string()),
+            VisualError::NotBelong(_) => WebError::bad_request(value.to_string()),
         }
     }
 }

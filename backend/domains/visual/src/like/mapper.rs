@@ -14,7 +14,7 @@ use crate::error::VisualResult;
 
 /// 返回是否喜欢成功
 /// 否意味者 已喜欢
-pub async fn like(
+pub(super) async fn like(
     db: &impl ConnectionTrait,
     user_id: UserId,
     visual_id: VisualId,
@@ -39,7 +39,7 @@ pub async fn like(
 // 修改
 
 // 查询
-pub async fn is_liked(
+pub(super) async fn is_liked(
     db: &impl ConnectionTrait,
     user_id: UserId,
     visual_ids: &[VisualId],
@@ -58,7 +58,7 @@ pub async fn is_liked(
 }
 
 // 删除
-pub async fn unlike(
+pub(super) async fn unlike(
     db: &impl ConnectionTrait,
     user_id: UserId,
     visual_id: VisualId,

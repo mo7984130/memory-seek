@@ -10,7 +10,7 @@ use common_web::{
 };
 use type_core::VisualId;
 
-use crate::{service, state::VisualState};
+use crate::{like, state::VisualState};
 
 pub struct Controller;
 
@@ -27,9 +27,7 @@ async fn like(
     AuthUser(user_id): AuthUser,
     ValidatedPath(visual_id): ValidatedPath<VisualId>,
 ) -> WebResult<R<()>> {
-    service::visual_like::like(&state, user_id, visual_id)
-        .await?
-        .to_r_ok()
+    like::like(&state, user_id, visual_id).await?.to_r_ok()
 }
 
 async fn unlike(
@@ -37,7 +35,5 @@ async fn unlike(
     AuthUser(user_id): AuthUser,
     ValidatedPath(visual_id): ValidatedPath<VisualId>,
 ) -> WebResult<R<()>> {
-    service::visual_like::unlike(&state, user_id, visual_id)
-        .await?
-        .to_r_ok()
+    like::unlike(&state, user_id, visual_id).await?.to_r_ok()
 }

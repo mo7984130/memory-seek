@@ -23,12 +23,7 @@ use type_visual::model::visual::{
     ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView,
 };
 
-use crate::{
-    error::VisualError,
-    process::VisualDownloadData,
-    service::{self},
-    state::VisualState,
-};
+use crate::{error::VisualError, process::VisualDownloadData, state::VisualState, visual};
 
 pub struct Controller;
 
@@ -53,7 +48,7 @@ async fn get_visual_info(
     AuthUser(user_id): AuthUser,
     ValidatedPath(visual_id): ValidatedPath<VisualId>,
 ) -> WebResult<R<VisualView>> {
-    service::visual::get_visual_info(state, user_id, visual_id)
+    visual::get_visual_info(state, user_id, visual_id)
         .await?
         .to_r_ok()
 }
@@ -67,7 +62,7 @@ async fn upload_visual(
         .into_data_stream()
         .map(|res| res.map_err(|err| VisualError::Internal(ContextualError::from(err))));
 
-    let view = service::visual::upload_visual(&state, user_id, stream).await?;
+    let view = visual::upload_visual(&state, user_id, stream).await?;
     Ok(R::ok(view))
 }
 
@@ -76,7 +71,7 @@ async fn exists_by_hashes(
     AuthUser(user_id): AuthUser,
     ValidatedJson(req): ValidatedJson<ExistsByHashesParam>,
 ) -> WebResult<R<Vec<bool>>> {
-    service::visual::exists_by_hashes(&state, user_id, req)
+    visual::exists_by_hashes(&state, user_id, req)
         .await?
         .to_r_ok()
 }
@@ -86,7 +81,7 @@ async fn get_visual_list(
     AuthUser(user_id): AuthUser,
     ValidatedJson(req): ValidatedJson<GetVisualListParam>,
 ) -> WebResult<R<CursorPage<VisualView, TimeVisualIdCursor>>> {
-    service::visual::get_visual_list(&state, user_id, req)
+    visual::get_visual_list(&state, user_id, req)
         .await?
         .to_r_ok()
 }
@@ -95,7 +90,7 @@ async fn download(
     State(state): State<Arc<VisualState>>,
     Path(token_str): Path<String>,
 ) -> WebResult<Response> {
-    let data = service::visual::download_visual(&state, &token_str).await?;
+    let data = visual::download_visual(&state, &token_str).await?;
 
     let (body, format) = match data {
         VisualDownloadData::Buffer { bytes, format } => (Body::from(bytes), format),

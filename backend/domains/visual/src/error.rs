@@ -33,6 +33,9 @@ pub enum VisualError {
     #[error("已经喜欢该影像了")]
     AlreadyLike(VisualId),
 
+    #[error("该影像不属于你")]
+    NotBelong(VisualId),
+
     #[error("非法的VisualToken")]
     BadVisualTokenStr,
 }

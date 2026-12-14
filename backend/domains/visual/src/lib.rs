@@ -1,11 +1,12 @@
-pub(crate) mod mapper;
 pub(crate) mod process;
-pub(crate) mod repo;
+pub(crate) mod transcode;
 
 pub mod config;
 pub mod error;
-pub mod service;
 pub mod state;
+
+pub mod like;
+pub mod visual;
 
 #[cfg(feature = "controller")]
 pub mod controller;

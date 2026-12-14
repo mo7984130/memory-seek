@@ -1,2 +1,2 @@
-pub mod visual;
-pub mod visual_like;
+pub mod mapper;
+pub mod mapper;

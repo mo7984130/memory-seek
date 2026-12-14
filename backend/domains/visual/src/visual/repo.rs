@@ -1,4 +1,4 @@
-use crate::{error::VisualResult, mapper};
+use crate::{error::VisualResult, visual::mapper};
 use common_core::{
     contextual::ext::{EmitIfErrExt, IntoContextualExt},
     ext::result::ToOkExt,
@@ -34,12 +34,12 @@ impl VisualRepo {
 
 // 创建
 impl VisualRepo {
-    pub async fn insert_visual(
+    pub(super) async fn insert_visual(
         &self,
         db: &impl ConnectionTrait,
         new_visual: NewVisual,
     ) -> VisualResult<VisualRecord> {
-        let record = mapper::visual::insert_visual(db, new_visual).await?;
+        let record = mapper::insert_visual(db, new_visual).await?;
         self.cache_default_visual_list
             .invalidate(&constant::RedisKeys::visual::cache_default_visual_list_ids())
             .await
@@ -54,7 +54,7 @@ impl VisualRepo {}
 
 // 查询
 impl VisualRepo {
-    pub async fn load_visual_records(
+    pub(super) async fn load_visual_records(
         &self,
         db: &impl ConnectionTrait,
         _user_id: UserId,
@@ -66,14 +66,14 @@ impl VisualRepo {
                 visual_ids,
                 |id| RedisKeys::visual::cache_visual_info(*id),
                 RedisKeys::visual::CACHE_VISUAL_INFO_TTL,
-                |miss_ids| async move { mapper::visual::query_by_ids(db, &miss_ids).await },
+                |miss_ids| async move { mapper::query_by_ids(db, &miss_ids).await },
                 |visual| visual.id,
             )
             .await?;
         Ok(visuals)
     }
 
-    pub async fn get_default_visual_list(
+    pub(super) async fn get_default_visual_list(
         &self,
         db: &impl ConnectionTrait,
         req: GetVisualListParam,
@@ -82,11 +82,7 @@ impl VisualRepo {
             .get_or_load(
                 &constant::RedisKeys::visual::cache_default_visual_list_ids(),
                 CACHE_DEFAULT_VISUAL_LIST_IDS_TTL,
-                || async move {
-                    mapper::visual::query_page(db, req.cursor, req.size)
-                        .await?
-                        .to_ok()
-                },
+                || async move { mapper::query_page(db, req.cursor, req.size).await?.to_ok() },
             )
             .await
     }
