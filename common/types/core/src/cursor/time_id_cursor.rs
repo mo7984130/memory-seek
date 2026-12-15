@@ -73,8 +73,8 @@ mod orm {
             E::Column: Clone,
         {
             let mut query = self
-                .order_by(time_col.clone(), time_order.clone())
-                .order_by(id_col.clone(), id_order.clone());
+                .order_by(time_col, time_order.clone())
+                .order_by(id_col, id_order.clone());
 
             if let Some(cursor) = cursor {
                 query =

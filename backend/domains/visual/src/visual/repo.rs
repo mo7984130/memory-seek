@@ -41,7 +41,7 @@ impl VisualRepo {
     ) -> VisualResult<VisualRecord> {
         let record = db::insert_visual(db, new_visual).await?;
         self.cache_default_visual_list
-            .invalidate(&constant::RedisKeys::visual::cache_default_visual_list_ids())
+            .invalidate(constant::RedisKeys::visual::cache_default_visual_list_ids())
             .await
             .into_contextual()
             .emit_if_err();
@@ -80,7 +80,7 @@ impl VisualRepo {
     ) -> VisualResult<CursorPage<VisualRecord, TimeVisualIdCursor>> {
         self.cache_default_visual_list
             .get_or_load(
-                &constant::RedisKeys::visual::cache_default_visual_list_ids(),
+                constant::RedisKeys::visual::cache_default_visual_list_ids(),
                 CACHE_DEFAULT_VISUAL_LIST_IDS_TTL,
                 || async move { db::query_page(db, req.cursor, req.size).await?.to_ok() },
             )

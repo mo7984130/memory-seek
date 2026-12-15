@@ -43,7 +43,7 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     client.delete_collection(info.id).await?;
     let collections = client.get_collection_list().await?;
     collections.debugln();
-    assert!(collections.records.len() == 0);
+    assert!(collections.records.is_empty());
 
     Ok(())
 }

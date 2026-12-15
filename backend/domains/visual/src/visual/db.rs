@@ -145,8 +145,8 @@ pub(super) async fn ensure_exist(
     db: &impl ConnectionTrait,
     visual_id: VisualId,
 ) -> VisualResult<()> {
-    let existd = exist(db, visual_id).await?;
-    if !existd {
+    let existed = exist(db, visual_id).await?;
+    if !existed {
         Err(VisualError::VisualNotExist(visual_id))
     } else {
         Ok(())
