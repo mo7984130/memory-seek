@@ -1,6 +1,7 @@
 use std::{path::Path, sync::Arc};
 
 use crate::{
+    collection,
     error::{VisualError, VisualResult},
     like,
     process::VisualDownloadData,
@@ -293,6 +294,7 @@ pub async fn delete(state: &VisualState, user_id: UserId, visual_id: VisualId) -
         mapper::ensure_exist(txn, visual_id).await?;
         let record = state.visual_repo.delete(txn, user_id, visual_id).await?;
         like::delete(txn, visual_id).await?;
+        collection::delete_by_visual_id(state, txn, user_id, visual_id).await?;
 
         AuditRecorder::append(
             txn,

@@ -1,7 +1,11 @@
+use std::collections::HashMap;
+
 use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt, types::CursorPage};
 use sea_orm::{
     ActiveValue::{NotSet, Set},
-    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    ColumnTrait, ConnectionTrait, EntityTrait, ExprTrait, Order, QueryFilter, QueryOrder,
+    QuerySelect,
+    prelude::Expr,
 };
 use type_core::{CollectionId, UserId, VisualId, cursor::TimeIdCursorQueryExt};
 use type_visual::{
@@ -24,6 +28,30 @@ pub async fn deletes(
         .into_contextual()?
         .rows_affected
         .to_ok()
+}
+
+pub async fn delete_by_visual_id(
+    db: &impl ConnectionTrait,
+    visual_id: VisualId,
+) -> VisualResult<Vec<(CollectionId, u64)>> {
+    let records = Entity::find()
+        .select_only()
+        .column(Column::CollectionId)
+        .column_as(Expr::col(Column::Id).count(), "count")
+        .filter(Column::VisualId.eq(visual_id))
+        .group_by(Column::CollectionId)
+        .into_tuple::<(CollectionId, u64)>()
+        .all(db)
+        .await
+        .into_contextual()?;
+
+    Entity::delete_many()
+        .filter(Column::VisualId.eq(visual_id))
+        .exec(db)
+        .await
+        .into_contextual()?;
+
+    Ok(records)
 }
 
 pub async fn query_list(
@@ -71,6 +99,33 @@ pub async fn query_first_visual(
         .one(db)
         .await
         .into_contextual()?
+        .to_ok()
+}
+
+pub async fn query_first_visuals(
+    db: &impl ConnectionTrait,
+    collection_ids: &[CollectionId],
+) -> VisualResult<HashMap<CollectionId, Option<VisualId>>> {
+    let rows = Entity::find()
+        .filter(Column::CollectionId.is_in(collection_ids.iter().copied()))
+        .distinct_on([Column::CollectionId])
+        .order_by(Column::CollectionId, Order::Asc)
+        .order_by(Column::CreatedAt, Order::Desc)
+        .select_only()
+        .column(Column::CollectionId)
+        .column(Column::VisualId)
+        .into_tuple::<(CollectionId, VisualId)>()
+        .all(db)
+        .await
+        .into_contextual()?;
+
+    let found: HashMap<CollectionId, VisualId> = rows.into_iter().collect();
+
+    collection_ids
+        .iter()
+        .copied()
+        .map(|cid| (cid, found.get(&cid).copied()))
+        .collect::<HashMap<_, _>>()
         .to_ok()
 }
 
