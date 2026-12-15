@@ -5,6 +5,7 @@ pub mod config;
 pub mod error;
 pub mod state;
 
+pub mod collection;
 pub mod like;
 pub mod visual;
 

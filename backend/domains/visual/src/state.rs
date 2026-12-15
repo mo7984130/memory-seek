@@ -15,8 +15,8 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::Semaphore;
 
 use crate::{
-    config::VisualConfig, process::VisualProcess, transcode::VideoTranscodeHandler,
-    visual::VisualRepo,
+    collection::CollectionRepo, config::VisualConfig, process::VisualProcess,
+    transcode::VideoTranscodeHandler, visual::VisualRepo,
 };
 
 pub struct VisualState {
@@ -24,10 +24,12 @@ pub struct VisualState {
     pub token_cipher: SharedTokenCipher,
     pub s3_client: S3Client,
     pub upload_semaphore: Arc<tokio::sync::Semaphore>,
-    pub visual_repo: VisualRepo,
     pub dirs: Dirs,
     pub visual_process: Box<dyn VisualProcess>,
     pub task_queue: TaskQueue,
+
+    pub visual_repo: VisualRepo,
+    pub collection_repo: CollectionRepo,
 }
 impl FromRegistry for VisualState {
     fn from_registry(
@@ -42,6 +44,7 @@ impl FromRegistry for VisualState {
         let visual_config: VisualConfig = registry.get_dep("Visual", "VisualConfig")?;
 
         let visual_repo = VisualRepo::new(redis.clone(), cache_config);
+        let collection_repo = CollectionRepo::new(redis.clone(), cache_config);
 
         let upload_semaphore = Arc::new(Semaphore::new(
             thread::available_parallelism()
@@ -69,11 +72,13 @@ impl FromRegistry for VisualState {
             db,
             token_cipher: registry.get_dep("Visual", "TokenCipher")?,
             s3_client,
-            visual_repo,
             upload_semaphore,
             dirs,
             visual_process,
             task_queue: task_runtime.queue().clone(),
+
+            visual_repo,
+            collection_repo,
         }
         .to_ok()
     }

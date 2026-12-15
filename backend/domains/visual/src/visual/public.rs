@@ -7,7 +7,7 @@ use crate::{
     transcode::{
         TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload, VideoTranscodeHandler,
     },
-    visual::mapper,
+    visual::db,
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
@@ -148,7 +148,7 @@ async fn do_upload(
     let metadata = MediaValidator::validate_file_by_path(file_path)
         .map_err(|err| VisualError::MediaValidateFail(err.to_string()))?;
     // 去重
-    if let Some(id) = mapper::exists_by_hash(&state.db, &hash).await? {
+    if let Some(id) = db::exists_by_hash(&state.db, &hash).await? {
         return Err(VisualError::VisualExist(id));
     }
     // 更新数据库
@@ -256,7 +256,7 @@ pub async fn exists_by_hashes(
     user_id: UserId,
     req: ExistsByHashesParam,
 ) -> VisualResult<Vec<bool>> {
-    let exists_set = mapper::exists_by_hashes(&state.db, &req.hashes).await?;
+    let exists_set = db::exists_by_hashes(&state.db, &req.hashes).await?;
 
     let exists = req
         .hashes
@@ -285,7 +285,7 @@ pub async fn get_visual_list(
             .await?
     } else {
         // 非默认首页时, 使用数据库
-        mapper::query_page(&state.db, req.cursor, req.size).await?
+        db::query_page(&state.db, req.cursor, req.size).await?
     };
 
     let visual_ids: Vec<VisualId> = page.records.iter().map(|record| record.id).collect();
@@ -319,7 +319,7 @@ pub async fn download_visual(
 pub async fn delete(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     // 删除数据库记录
     let record = db_transaction!(&state.db, |txn| {
-        mapper::ensure_exist(txn, visual_id).await?;
+        db::ensure_exist(txn, visual_id).await?;
         let record = state.visual_repo.delete(txn, user_id, visual_id).await?;
         like::delete(txn, visual_id).await?;
 

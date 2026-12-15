@@ -1,5 +1,5 @@
+mod db;
 mod inner;
-mod mapper;
 mod public;
 
 pub(crate) use inner::*;

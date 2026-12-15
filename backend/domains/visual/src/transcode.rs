@@ -72,14 +72,16 @@ impl VideoTranscodeHandler {
         }
     }
 
-    async fn run(&self, task: TaskRecord) -> Result<(), TranscodeError> {
+    async fn run(&self, task: TaskRecord) -> Result<TaskOutcome, TranscodeError> {
         let payload: TranscodePayload = serde_json::from_value(task.payload)
             .map_err(|error| TranscodeError::Payload(error.to_string()))?;
 
         // 确认影像是否未被删除
         if !visual::exist(&self.db, payload.visual_id).await? {
             info!("开始转码前, 影像已被删除, 跳过转码");
-            return Ok(());
+            return Ok(TaskOutcome::Cancelled(
+                "开始转码前, 影像已被删除, 跳过转码".to_string(),
+            ));
         }
 
         let input = self.download(&payload).await?;
@@ -100,7 +102,9 @@ impl VideoTranscodeHandler {
         // 上传前再次确认影像是否未被删除
         if !visual::exist(&self.db, payload.visual_id).await? {
             info!("转码完成后, 影像被删除, 跳过上传");
-            return Ok(());
+            return Ok(TaskOutcome::Cancelled(
+                "转码完成后, 影像被删除, 跳过上传".to_string(),
+            ));
         }
         let object_key = format!("{}/{}.mp4", payload.file_id, payload.derivative.as_str());
         self.s3
@@ -113,7 +117,7 @@ impl VideoTranscodeHandler {
             duration = ?elapsed,
             "视频衍生片生成完成"
         );
-        Ok(())
+        Ok(TaskOutcome::Done)
     }
 
     async fn download(
@@ -162,7 +166,7 @@ impl TaskHandler for VideoTranscodeHandler {
     async fn handle(&self, task: TaskRecord) -> TaskOutcome {
         let task_id = task.id;
         match self.run(task).await {
-            Ok(()) => TaskOutcome::Done,
+            Ok(outcome) => outcome,
             Err(error) => {
                 warn!(
                     task_id = %task_id,

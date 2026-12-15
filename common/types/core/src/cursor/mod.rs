@@ -6,7 +6,7 @@ use common_core::{
 use serde::{Serialize, de::DeserializeOwned};
 
 mod time_id_cursor;
-pub use time_id_cursor::TimeIdCursor;
+pub use time_id_cursor::*;
 
 pub struct CursorStr(String);
 

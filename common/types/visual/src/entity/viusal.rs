@@ -4,6 +4,7 @@ use common_core::time::{DateTime, now};
 use common_crypto::token_cipher::TokenCipher;
 use sea_orm::ActiveValue::{NotSet, Set};
 use sea_orm::prelude::*;
+use sea_orm::sea_query::{Index, IndexOrder};
 use sea_orm::{ActiveModelBehavior, DeriveEntityModel, DeriveRelation, EnumIter};
 use serde::{Deserialize, Serialize};
 use type_core::visual::VisualFormat;
@@ -63,6 +64,21 @@ pub struct Model {
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}
 impl ActiveModelBehavior for ActiveModel {}
+
+async fn init_index(db: &DatabaseConnection) -> ContextualResult<()> {
+    let stmt = Index::create()
+        .name("idx_visual_created_at_id")
+        .table(Entity)
+        .col((Column::CreatedAt, IndexOrder::Asc))
+        .col((Column::Id, IndexOrder::Desc))
+        .if_not_exists()
+        .to_owned();
+
+    db.execute(&stmt).await?;
+    Ok(())
+}
+
+common_db::register_index_init!(INIT_VISUAL_INDEX, init_index);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VisualRecord {

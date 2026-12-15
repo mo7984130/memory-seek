@@ -3,7 +3,7 @@ use type_core::{UserId, VisualId};
 
 use crate::{
     error::{VisualError, VisualResult},
-    like::mapper,
+    like::db,
     state::VisualState,
     visual,
 };
@@ -17,7 +17,7 @@ use crate::{
 pub async fn like(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     db_transaction!(&state.db, |txn| {
         visual::ensure_exist(txn, visual_id).await?;
-        if !mapper::like(txn, user_id, visual_id).await? {
+        if !db::like(txn, user_id, visual_id).await? {
             return Err(VisualError::AlreadyLike(visual_id));
         }
         visual::add_like_count(txn, visual_id).await?;
@@ -36,7 +36,7 @@ pub async fn like(state: &VisualState, user_id: UserId, visual_id: VisualId) -> 
 )]
 pub async fn unlike(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     db_transaction!(&state.db, |txn| {
-        if !mapper::unlike(txn, user_id, visual_id).await? {
+        if !db::unlike(txn, user_id, visual_id).await? {
             return Err(VisualError::NotReadyLike(visual_id));
         }
         visual::sub_like_count(txn, visual_id).await?;

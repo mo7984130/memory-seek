@@ -3,10 +3,10 @@ use std::collections::HashSet;
 use crate::error::{VisualError, VisualResult};
 use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt, types::CursorPage};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, ExprTrait, QueryFilter,
-    QueryOrder, QuerySelect, SelectExt, prelude::Expr,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, ExprTrait, Order, QueryFilter,
+    QuerySelect, SelectExt, prelude::Expr,
 };
-use type_core::{UserId, VisualId};
+use type_core::{UserId, VisualId, cursor::TimeIdCursorQueryExt};
 use type_visual::{
     entity::viusal::{ActiveModel, Column, Entity, NewVisual, VisualRecord},
     model::visual::TimeVisualIdCursor,
@@ -108,22 +108,15 @@ pub(super) async fn query_page(
     cursor: Option<TimeVisualIdCursor>,
     size: u64,
 ) -> VisualResult<CursorPage<VisualRecord, TimeVisualIdCursor>> {
-    let mut query = Entity::find()
+    let records = Entity::find()
         .limit(size + 1)
-        .order_by_asc(Column::CreatedAt)
-        .order_by_desc(Column::Id);
-
-    if let Some(cursor) = cursor.as_ref() {
-        query = query.filter(
-            Condition::any().add(Column::CreatedAt.gt(cursor.time)).add(
-                Condition::all()
-                    .add(Column::CreatedAt.eq(cursor.time))
-                    .add(Column::Id.lt(cursor.id)),
-            ),
-        );
-    }
-
-    let records = query
+        .apply_time_id_cursor(
+            cursor.as_ref(),
+            Column::CreatedAt,
+            Column::Id,
+            Order::Asc,
+            Order::Desc,
+        )
         .all(db)
         .await
         .into_contextual()?

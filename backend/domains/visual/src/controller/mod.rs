@@ -3,6 +3,7 @@ use common_web::{controller_router::ControllerRouter, web_domain::WebDomain, web
 
 use crate::{error::VisualError, state::VisualState};
 
+mod collection;
 mod visual;
 mod visual_like;
 
@@ -15,12 +16,14 @@ impl ControllerRouter for Controller {
         Router::new()
             .merge(visual::Controller::protected_routes())
             .nest("/like", visual_like::Controller::protected_routes())
+            .nest("/collection", collection::Controller::protected_routes())
     }
 
     fn public_routes() -> Router<std::sync::Arc<Self::State>> {
         Router::new()
             .merge(visual::Controller::public_routes())
             .nest("/like", visual_like::Controller::public_routes())
+            .nest("/collection", collection::Controller::public_routes())
     }
 }
 
@@ -48,6 +51,7 @@ impl From<VisualError> for WebError {
             VisualError::AlreadyLike(_) => WebError::bad_request(value.to_string()),
             VisualError::NotReadyLike(_) => WebError::bad_request(value.to_string()),
             VisualError::NotBelong(_) => WebError::bad_request(value.to_string()),
+            VisualError::CollectionNotFound(_) => WebError::bad_request(value.to_string()),
         }
     }
 }

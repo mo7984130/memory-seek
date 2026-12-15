@@ -1,4 +1,4 @@
-use crate::{error::VisualResult, visual::mapper};
+use crate::{error::VisualResult, visual::db};
 use common_core::{
     contextual::ext::{EmitIfErrExt, IntoContextualExt},
     ext::result::ToOkExt,
@@ -39,7 +39,7 @@ impl VisualRepo {
         db: &impl ConnectionTrait,
         new_visual: NewVisual,
     ) -> VisualResult<VisualRecord> {
-        let record = mapper::insert_visual(db, new_visual).await?;
+        let record = db::insert_visual(db, new_visual).await?;
         self.cache_default_visual_list
             .invalidate(&constant::RedisKeys::visual::cache_default_visual_list_ids())
             .await
@@ -66,7 +66,7 @@ impl VisualRepo {
                 visual_ids,
                 |id| RedisKeys::visual::cache_visual_info(*id),
                 RedisKeys::visual::CACHE_VISUAL_INFO_TTL,
-                |miss_ids| async move { mapper::query_by_ids(db, &miss_ids).await },
+                |miss_ids| async move { db::query_by_ids(db, &miss_ids).await },
                 |visual| visual.id,
             )
             .await?;
@@ -82,7 +82,7 @@ impl VisualRepo {
             .get_or_load(
                 &constant::RedisKeys::visual::cache_default_visual_list_ids(),
                 CACHE_DEFAULT_VISUAL_LIST_IDS_TTL,
-                || async move { mapper::query_page(db, req.cursor, req.size).await?.to_ok() },
+                || async move { db::query_page(db, req.cursor, req.size).await?.to_ok() },
             )
             .await
     }
@@ -96,7 +96,7 @@ impl VisualRepo {
         user_id: UserId,
         visual_id: VisualId,
     ) -> VisualResult<VisualRecord> {
-        let record = mapper::delete(txn, user_id, visual_id)
+        let record = db::delete(txn, user_id, visual_id)
             .await?
             .ok_or(VisualError::NotBelong(visual_id))?;
         self.cache_visual_info

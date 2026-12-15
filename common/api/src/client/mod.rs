@@ -30,6 +30,7 @@ use tracing::error;
 
 pub mod delete;
 pub mod get;
+pub mod patch;
 pub mod post;
 
 type OnUnauthCallback = Arc<dyn Fn() + Send + Sync + 'static>;
