@@ -53,5 +53,10 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     let visuals = client.get_visual_list().await?;
     assert!(visuals.records.len() == 1);
 
+    // 重新上传, 给后续使用
+    client.upload_visual(img_dir.join("2.jpg")).await?;
+    client.upload_visual(img_dir.join("1.mp4")).await?;
+    client.upload_visual(img_dir.join("2.MOV")).await?;
+
     Ok(())
 }

@@ -8,7 +8,7 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
     }
 
     pub async fn unlike(&self, visual_id: VisualId) -> ApiResult<()> {
-        self.delete(format!("/visual/like/{}", visual_id)).await?;
+        let _: () = self.delete(format!("/visual/like/{}", visual_id)).await?;
         Ok(())
     }
 }

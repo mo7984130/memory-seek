@@ -1,4 +1,4 @@
-mod db;
+mod mapper;
 mod repo;
 
 mod inner;

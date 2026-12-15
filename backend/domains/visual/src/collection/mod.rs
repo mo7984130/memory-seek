@@ -1,5 +1,5 @@
-mod collection_db;
-mod collection_visual_db;
+mod collection_mapper;
+mod collection_visual_mapper;
 mod public;
 mod repo;
 

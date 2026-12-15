@@ -1,5 +1,5 @@
 use common_core::contextual::ContextualError;
-use type_core::{CollectionId, VisualId};
+use type_core::VisualId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VisualError {
@@ -37,7 +37,7 @@ pub enum VisualError {
     NotBelong(VisualId),
 
     #[error("未找到该收藏夹")]
-    CollectionNotFound(CollectionId),
+    CollectionNotFound,
 
     #[error("非法的VisualToken")]
     BadVisualTokenStr,

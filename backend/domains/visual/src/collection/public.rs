@@ -1,4 +1,4 @@
-use audit::{AuditEvent, recorder::AuditRecorder};
+use audit::{AuditActor, AuditEvent, recorder::AuditRecorder};
 use common_core::types::CursorPage;
 use common_db::db_transaction;
 use constant::AuditEventTypes;
@@ -6,16 +6,21 @@ use serde_json::json;
 use type_core::{CollectionId, UserId};
 use type_visual::{
     entity::collection::NewCollection,
-    model::collection::{
-        ChangeCollectionInfoParam, CollectionIdTimeCursor, CollectionView, CreateCollectionParam,
-        GetCollectionListParam,
+    model::{
+        collection::{
+            AddVisualsParam, ChangeCollectionInfoParam, CollectionIdTimeCursor, CollectionView,
+            CreateCollectionParam, DEFAULT_GET_COLLECTION_VISUAL_LIST_SIZE, DeleteCollectionsParam,
+            GetCollectionListParam, GetCollectionVisualListParam, RemoveVisualsParam,
+        },
+        visual::{TimeVisualIdCursor, VisualView},
     },
 };
 
 use crate::{
-    collection::collection_visual_db,
+    collection::{collection_mapper, collection_visual_mapper},
     error::{VisualError, VisualResult},
     state::VisualState,
+    visual,
 };
 
 pub async fn get_list(
@@ -34,24 +39,52 @@ pub async fn get_list(
     Ok(page)
 }
 
-pub async fn delete(
+pub async fn get_collection_visual_list(
     state: &VisualState,
     user_id: UserId,
     collection_id: CollectionId,
-) -> VisualResult<()> {
-    db_transaction!(&state.db, |txn| {
-        let record = state
-            .collection_repo
-            .delete(txn, user_id, collection_id)
+    req: GetCollectionVisualListParam,
+) -> VisualResult<CursorPage<VisualView, TimeVisualIdCursor>> {
+    let cursor = req.cursor;
+    let size = req.size.unwrap_or(DEFAULT_GET_COLLECTION_VISUAL_LIST_SIZE);
+    let page =
+        collection_visual_mapper::query_list(&state.db, user_id, collection_id, cursor, size)
             .await?;
-        collection_visual_db::delete(txn, user_id, collection_id).await?;
+    let CursorPage {
+        records: visual_ids,
+        next_cursor,
+        has_more,
+    } = page;
+    let views = visual::load_visuals_views(state, &state.db, user_id, &visual_ids).await?;
+
+    let page = CursorPage {
+        records: views,
+        next_cursor,
+        has_more,
+    };
+
+    Ok(page)
+}
+pub async fn deletes(
+    state: &VisualState,
+    user_id: UserId,
+    req: DeleteCollectionsParam,
+) -> VisualResult<()> {
+    let collection_ids = req.collection_ids;
+    db_transaction!(&state.db, |txn| {
+        collection_mapper::ensure_belongs(txn, user_id, &collection_ids).await?;
+        state
+            .collection_repo
+            .deletes(txn, user_id, &collection_ids)
+            .await?;
+        collection_visual_mapper::deletes(txn, user_id, &collection_ids).await?;
 
         AuditRecorder::append(
             txn,
             AuditEvent::new(
                 AuditEventTypes::visual::collection::Delete,
                 audit::AuditActor::User(user_id),
-                Some(json!({"collection_id": &record.id})),
+                Some(json!({"collection_ids": collection_ids})),
             ),
         )
         .await?;
@@ -114,6 +147,113 @@ pub async fn change_info(
             ),
         )
         .await?;
+        Ok::<_, VisualError>(record)
+    })
+    .await?;
+
+    Ok(CollectionView::from_record(
+        record,
+        user_id,
+        &state.token_cipher,
+    )?)
+}
+
+pub async fn add_visuals(
+    state: &VisualState,
+    user_id: UserId,
+    collection_id: CollectionId,
+    req: AddVisualsParam,
+) -> VisualResult<CollectionView> {
+    let visual_ids = req.visual_ids;
+    let record = db_transaction!(&state.db, |txn| {
+        collection_mapper::ensure_belong(txn, user_id, collection_id).await?;
+        state
+            .collection_repo
+            .add_visuals(txn, user_id, collection_id, &visual_ids)
+            .await?;
+
+        // 选取封面, 并且查询封面 file_id
+        let cover = {
+            let cover_visual_id = visual_ids.first().expect("Req效验保证不为空");
+            visual::load_visuals_records(state, txn, user_id, &[*cover_visual_id])
+                .await?
+                .pop()
+                .ok_or(VisualError::VisualNotExist(*cover_visual_id))?
+        };
+
+        let record = collection_mapper::delta_visual_count_and_cover(
+            txn,
+            collection_id,
+            visual_ids.len() as i64,
+            Some(cover),
+        )
+        .await?;
+
+        AuditRecorder::append(
+            txn,
+            AuditEvent::new(
+                AuditEventTypes::visual::collection::Add,
+                AuditActor::User(user_id),
+                Some(json!({"collection_id": collection_id, "visual_ids": &visual_ids})),
+            ),
+        )
+        .await?;
+
+        Ok::<_, VisualError>(record)
+    })
+    .await?;
+
+    Ok(CollectionView::from_record(
+        record,
+        user_id,
+        &state.token_cipher,
+    )?)
+}
+
+pub async fn remove_visuals(
+    state: &VisualState,
+    user_id: UserId,
+    collection_id: CollectionId,
+    req: RemoveVisualsParam,
+) -> VisualResult<CollectionView> {
+    let visual_ids = req.visual_ids;
+    let record = db_transaction!(&state.db, |txn| {
+        collection_mapper::ensure_belong(txn, user_id, collection_id).await?;
+        let rows = state
+            .collection_repo
+            .remove_visuals(txn, user_id, collection_id, &visual_ids)
+            .await?;
+
+        let cover_visual_id =
+            collection_visual_mapper::query_first_visual(txn, collection_id).await?;
+
+        let cover = match cover_visual_id {
+            None => None,
+            Some(visual_id) => Some(
+                visual::load_visuals_records(state, txn, user_id, &[visual_id])
+                    .await?
+                    .pop()
+                    .ok_or(VisualError::VisualNotExist(visual_id))?,
+            ),
+        };
+        let record = collection_mapper::delta_visual_count_and_cover(
+            txn,
+            collection_id,
+            -(rows as i64),
+            cover,
+        )
+        .await?;
+
+        AuditRecorder::append(
+            txn,
+            AuditEvent::new(
+                AuditEventTypes::visual::collection::Remove,
+                AuditActor::User(user_id),
+                Some(json!({"collection_id": collection_id, "visual_ids": &visual_ids})),
+            ),
+        )
+        .await?;
+
         Ok::<_, VisualError>(record)
     })
     .await?;

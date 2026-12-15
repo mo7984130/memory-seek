@@ -7,16 +7,13 @@ use crate::{
     transcode::{
         TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload, VideoTranscodeHandler,
     },
-    visual::db,
+    visual::{load_visuals_views, mapper},
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
 use blake3::Hasher;
 use bytes::Bytes;
 use common_core::{
-    contextual::{
-        ContextualError,
-        ext::{EmitIfErrExt, IntoContextualExt, ResultExt},
-    },
+    contextual::ext::{EmitIfErrExt, IntoContextualExt, ResultExt},
     types::CursorPage,
 };
 use common_db::db_transaction;
@@ -36,32 +33,6 @@ use type_visual::{
 
 use crate::state::VisualState;
 
-#[tracing::instrument(
-    skip_all,
-    fields(user_id = %user_id, count = %visual_ids.len())
-)]
-async fn load_visuals_info(
-    state: Arc<VisualState>,
-    user_id: UserId,
-    visual_ids: &[VisualId],
-) -> VisualResult<Vec<VisualView>> {
-    let visuals = state
-        .visual_repo
-        .load_visual_records(&state.db, user_id, visual_ids)
-        .await?;
-    let is_liked = crate::like::is_liked(&state.db, user_id, visual_ids).await?;
-    let views = visuals
-        .into_iter()
-        .flatten()
-        .map(|record| {
-            let id = record.id;
-            VisualView::from_record(record, user_id, is_liked.contains(&id), &state.token_cipher)
-        })
-        .collect::<std::result::Result<Vec<_>, ContextualError>>()?;
-
-    Ok(views)
-}
-
 /// 获取影像信息
 #[tracing::instrument(
     skip_all,
@@ -72,7 +43,7 @@ pub async fn get_visual_info(
     user_id: UserId,
     visual_id: VisualId,
 ) -> VisualResult<VisualView> {
-    load_visuals_info(state, user_id, &[visual_id])
+    load_visuals_views(&state, &state.db, user_id, &[visual_id])
         .await?
         .pop()
         .ok_or(VisualError::VisualNotExist(visual_id))
@@ -148,7 +119,7 @@ async fn do_upload(
     let metadata = MediaValidator::validate_file_by_path(file_path)
         .map_err(|err| VisualError::MediaValidateFail(err.to_string()))?;
     // 去重
-    if let Some(id) = db::exists_by_hash(&state.db, &hash).await? {
+    if let Some(id) = mapper::exists_by_hash(&state.db, &hash).await? {
         return Err(VisualError::VisualExist(id));
     }
     // 更新数据库
@@ -256,7 +227,7 @@ pub async fn exists_by_hashes(
     user_id: UserId,
     req: ExistsByHashesParam,
 ) -> VisualResult<Vec<bool>> {
-    let exists_set = db::exists_by_hashes(&state.db, &req.hashes).await?;
+    let exists_set = mapper::exists_by_hashes(&state.db, &req.hashes).await?;
 
     let exists = req
         .hashes
@@ -285,7 +256,7 @@ pub async fn get_visual_list(
             .await?
     } else {
         // 非默认首页时, 使用数据库
-        db::query_page(&state.db, req.cursor, req.size).await?
+        mapper::query_page(&state.db, req.cursor, req.size).await?
     };
 
     let visual_ids: Vec<VisualId> = page.records.iter().map(|record| record.id).collect();
@@ -319,7 +290,7 @@ pub async fn download_visual(
 pub async fn delete(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     // 删除数据库记录
     let record = db_transaction!(&state.db, |txn| {
-        db::ensure_exist(txn, visual_id).await?;
+        mapper::ensure_exist(txn, visual_id).await?;
         let record = state.visual_repo.delete(txn, user_id, visual_id).await?;
         like::delete(txn, visual_id).await?;
 
