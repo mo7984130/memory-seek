@@ -7,7 +7,7 @@ use common_core::{
 use constant::RedisKeys::{self, visual::CACHE_DEFAULT_VISUAL_LIST_IDS_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
-use sea_orm::ConnectionTrait;
+use sea_orm::{ConnectionTrait, DatabaseTransaction};
 use type_core::{UserId, VisualId};
 use type_visual::{
     entity::viusal::{NewVisual, VisualRecord},
@@ -89,4 +89,24 @@ impl VisualRepo {
 }
 
 // 删除
-impl VisualRepo {}
+impl VisualRepo {
+    pub(super) async fn delete(
+        &self,
+        txn: &DatabaseTransaction,
+        user_id: UserId,
+        visual_id: VisualId,
+    ) -> VisualResult<VisualRecord> {
+        let record = mapper::delete(txn, user_id, visual_id)
+            .await?
+            .ok_or(VisualError::NotBelong(visual_id))?;
+        self.cache_visual_info
+            .invalidate(&RedisKeys::visual::cache_visual_info(visual_id))
+            .await
+            .into_contextual()?;
+        self.cache_default_visual_list
+            .invalidate(RedisKeys::visual::cache_default_visual_list_ids())
+            .await
+            .into_contextual()?;
+        Ok(record)
+    }
+}

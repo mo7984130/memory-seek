@@ -139,16 +139,21 @@ pub(super) async fn query_page(
         .to_ok()
 }
 
-pub(super) async fn ensure_exist(
-    db: &impl ConnectionTrait,
-    visual_id: VisualId,
-) -> VisualResult<()> {
+pub(super) async fn exist(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<bool> {
     let exist = Entity::find()
         .filter(Column::Id.eq(visual_id))
         .exists(db)
         .await
         .into_contextual()?;
-    if !exist {
+    Ok(exist)
+}
+
+pub(super) async fn ensure_exist(
+    db: &impl ConnectionTrait,
+    visual_id: VisualId,
+) -> VisualResult<()> {
+    let existd = exist(db, visual_id).await?;
+    if !existd {
         Err(VisualError::VisualNotExist(visual_id))
     } else {
         Ok(())
@@ -160,13 +165,14 @@ pub(super) async fn delete(
     db: &impl ConnectionTrait,
     user_id: UserId,
     visual_id: VisualId,
-) -> VisualResult<bool> {
-    let rows = Entity::delete_many()
+) -> VisualResult<Option<VisualRecord>> {
+    Entity::delete_many()
         .filter(Column::Id.eq(visual_id))
         .filter(Column::OwnerId.eq(user_id))
-        .exec(db)
+        .exec_with_returning(db)
         .await
         .into_contextual()?
-        .rows_affected;
-    Ok(rows != 0)
+        .pop()
+        .map(VisualRecord::from)
+        .to_ok()
 }

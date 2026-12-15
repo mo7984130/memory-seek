@@ -56,6 +56,7 @@ impl FromRegistry for VisualState {
         task_runtime
             .register(VideoTranscodeHandler::new(
                 s3_client.clone(),
+                db.clone(),
                 dirs.tmp.clone(),
                 visual_config.process_config,
             ))

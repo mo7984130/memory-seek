@@ -11,6 +11,10 @@ pub async fn sub_like_count(db: &impl ConnectionTrait, visual_id: VisualId) -> V
     mapper::sub_like_count(db, visual_id).await
 }
 
+pub async fn exist(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<bool> {
+    mapper::exist(db, visual_id).await
+}
+
 pub async fn ensure_exist(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<()> {
     mapper::ensure_exist(db, visual_id).await
 }

@@ -73,4 +73,9 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
             .into_body()
             .to_ok()
     }
+
+    pub async fn delete_visual(&self, visual_id: VisualId) -> ApiResult<()> {
+        self.delete(format!("/visual/{}", visual_id)).await?;
+        Ok(())
+    }
 }

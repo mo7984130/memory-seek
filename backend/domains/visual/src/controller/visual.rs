@@ -35,6 +35,7 @@ impl ControllerRouter for Controller {
             .route("/", post(upload_visual))
             .route("/", get(get_visual_list))
             .route("/{visual_id}", get(get_visual_info))
+            .route("/{visual_id}", axum::routing::delete(delete))
             .route("/exists-by-hashes", post(exists_by_hashes))
     }
 
@@ -105,4 +106,12 @@ async fn download(
         .expect("构建下载响应失败");
 
     Ok(resp)
+}
+
+async fn delete(
+    State(state): State<Arc<VisualState>>,
+    AuthUser(user_id): AuthUser,
+    ValidatedPath(visual_id): ValidatedPath<VisualId>,
+) -> WebResult<R<()>> {
+    visual::delete(&state, user_id, visual_id).await?.to_r_ok()
 }

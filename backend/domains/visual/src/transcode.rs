@@ -5,18 +5,21 @@ use std::{
 };
 
 use async_trait::async_trait;
+use common_core::contextual::ext::IntoContextualExt;
 use dc_task::{
     entity::TaskRecord,
     worker::{TaskHandler, TaskOutcome},
 };
 use futures_util::StreamExt;
 use s3_client::S3Client;
+use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tracing::{info, warn};
+use type_core::VisualId;
 
-use crate::process::VisualProcessConfig;
+use crate::{error::VisualResult, process::VisualProcessConfig, visual};
 
 pub const TRANSCODE_TASK_KIND: &str = "visual.transcode";
 
@@ -42,19 +45,27 @@ impl std::fmt::Display for TranscodeDerivative {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TranscodePayload {
     pub derivative: TranscodeDerivative,
+    pub visual_id: VisualId,
     pub file_id: String,
     pub ext: String,
 }
 
 pub struct VideoTranscodeHandler {
     s3: S3Client,
+    db: DatabaseConnection,
     tmp_dir: PathBuf,
     config: VisualProcessConfig,
 }
 
 impl VideoTranscodeHandler {
-    pub fn new(s3: S3Client, tmp_dir: PathBuf, config: VisualProcessConfig) -> Self {
+    pub fn new(
+        s3: S3Client,
+        db: DatabaseConnection,
+        tmp_dir: PathBuf,
+        config: VisualProcessConfig,
+    ) -> Self {
         Self {
+            db,
             s3,
             tmp_dir,
             config,
@@ -64,6 +75,12 @@ impl VideoTranscodeHandler {
     async fn run(&self, task: TaskRecord) -> Result<(), TranscodeError> {
         let payload: TranscodePayload = serde_json::from_value(task.payload)
             .map_err(|error| TranscodeError::Payload(error.to_string()))?;
+
+        // 确认影像是否未被删除
+        if !visual::exist(&self.db, payload.visual_id).await? {
+            info!("开始转码前, 影像已被删除, 跳过转码");
+            return Ok(());
+        }
 
         let input = self.download(&payload).await?;
         let output = tempfile::Builder::new()
@@ -80,6 +97,11 @@ impl VideoTranscodeHandler {
         .await?;
         let elapsed = started.elapsed();
 
+        // 上传前再次确认影像是否未被删除
+        if !visual::exist(&self.db, payload.visual_id).await? {
+            info!("转码完成后, 影像被删除, 跳过上传");
+            return Ok(());
+        }
         let object_key = format!("{}/{}.mp4", payload.file_id, payload.derivative.as_str());
         self.s3
             .upload_file(&object_key, output.path(), "video/mp4")
@@ -116,6 +138,19 @@ impl VideoTranscodeHandler {
         drop(file);
         Ok(temp)
     }
+
+    pub async fn delete(s3: &S3Client, file_id: &str) -> VisualResult<()> {
+        let thumbnail = Self::derivative_file_id(TranscodeDerivative::Thumbnail, file_id);
+        let preview = Self::derivative_file_id(TranscodeDerivative::Preview, file_id);
+        s3.delete_batch(vec![thumbnail, preview])
+            .await
+            .into_contextual()?;
+        Ok(())
+    }
+
+    fn derivative_file_id(derivative: TranscodeDerivative, file_id: &str) -> String {
+        format!("{}/{}.mp4", file_id, derivative.as_str())
+    }
 }
 
 #[async_trait]
@@ -144,6 +179,8 @@ impl TaskHandler for VideoTranscodeHandler {
 pub enum TranscodeError {
     #[error("payload 错误: {0}")]
     Payload(String),
+    #[error("DB 错误: {0}")]
+    Db(#[from] crate::error::VisualError),
     #[error("S3 错误: {0}")]
     S3(#[from] s3_client::S3Error),
     #[error("IO 错误: {0}")]

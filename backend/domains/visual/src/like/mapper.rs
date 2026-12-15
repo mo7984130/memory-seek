@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use common_core::contextual::ext::IntoContextualExt;
+use common_core::{contextual::ext::IntoContextualExt, ext::result::ToOkExt};
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect,
     sea_query::OnConflict,
@@ -72,4 +72,14 @@ pub(super) async fn unlike(
         .rows_affected;
 
     Ok(rows != 0)
+}
+
+pub(super) async fn delete(db: &impl ConnectionTrait, visual_id: VisualId) -> VisualResult<u64> {
+    Entity::delete_many()
+        .filter(Column::VisualId.eq(visual_id))
+        .exec(db)
+        .await
+        .into_contextual()?
+        .rows_affected
+        .to_ok()
 }

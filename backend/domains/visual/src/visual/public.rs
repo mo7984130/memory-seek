@@ -4,7 +4,9 @@ use crate::{
     error::{VisualError, VisualResult},
     like,
     process::VisualDownloadData,
-    transcode::{TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload},
+    transcode::{
+        TRANSCODE_TASK_KIND, TranscodeDerivative, TranscodePayload, VideoTranscodeHandler,
+    },
     visual::mapper,
 };
 use audit::{AuditEvent, recorder::AuditRecorder};
@@ -28,6 +30,7 @@ use type_core::{UserId, VisualId};
 use type_visual::{
     entity::viusal::NewVisual,
     model::visual::{ExistsByHashesParam, GetVisualListParam, TimeVisualIdCursor, VisualView},
+    visual_kind::VisualKind,
     visual_token::VisualToken,
 };
 
@@ -46,7 +49,7 @@ async fn load_visuals_info(
         .visual_repo
         .load_visual_records(&state.db, user_id, visual_ids)
         .await?;
-    let is_liked = crate::like::is_liked(&state, user_id, visual_ids).await?;
+    let is_liked = crate::like::is_liked(&state.db, user_id, visual_ids).await?;
     let views = visuals
         .into_iter()
         .flatten()
@@ -199,6 +202,7 @@ async fn do_upload(
                         TRANSCODE_TASK_KIND,
                         TranscodePayload {
                             derivative: TranscodeDerivative::Thumbnail,
+                            visual_id: record.id,
                             file_id: file_id.clone(),
                             ext: metadata.kind.ext().to_string(),
                         },
@@ -212,6 +216,7 @@ async fn do_upload(
                         TRANSCODE_TASK_KIND,
                         TranscodePayload {
                             derivative: TranscodeDerivative::Preview,
+                            visual_id: record.id,
                             file_id: file_id.clone(),
                             ext: metadata.kind.ext().to_string(),
                         },
@@ -284,7 +289,7 @@ pub async fn get_visual_list(
     };
 
     let visual_ids: Vec<VisualId> = page.records.iter().map(|record| record.id).collect();
-    let is_liked = like::is_liked(state, user_id, &visual_ids).await?;
+    let is_liked = like::is_liked(&state.db, user_id, &visual_ids).await?;
     let page = page.try_map_entity(|record| {
         let is_like = is_liked.contains(&record.id);
         VisualView::from_record(record, user_id, is_like, &state.token_cipher)
@@ -312,15 +317,36 @@ pub async fn download_visual(
 #[tracing::instrument(skip_all
     , fields(user_id = %user_id))]
 pub async fn delete(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
-    db_transaction!(&state.db, |txn| {
+    // 删除数据库记录
+    let record = db_transaction!(&state.db, |txn| {
         mapper::ensure_exist(txn, visual_id).await?;
-        if !mapper::delete(txn, user_id, visual_id).await? {
-            return Err(VisualError::NotBelong(visual_id));
-        }
-        // TODO like delete
-        Ok(())
+        let record = state.visual_repo.delete(txn, user_id, visual_id).await?;
+        like::delete(txn, visual_id).await?;
+
+        AuditRecorder::append(
+            txn,
+            AuditEvent::new(
+                AuditEventTypes::visual::visual::Delete,
+                audit::AuditActor::User(user_id),
+                Some(json!({"visual_id": record.id})),
+            ),
+        )
+        .await?;
+
+        Ok::<_, VisualError>(record)
     })
     .await?;
+
+    // 删除S3文件
+    state
+        .s3_client
+        .delete(&record.file_id)
+        .await
+        .into_contextual()?;
+    // 如果是视频的话, 删除相关的转码文件
+    if matches!(record.kind, VisualKind::Video) {
+        VideoTranscodeHandler::delete(&state.s3_client, &record.file_id).await?;
+    }
 
     Ok(())
 }

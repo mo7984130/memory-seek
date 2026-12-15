@@ -32,6 +32,7 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
     info!("获取影像列表");
     let visuals = client.get_visual_list().await?;
     assert!(visuals.records.contains(&info));
+    assert!(visuals.records.len() == 4);
     visuals.debugln();
 
     info!("下载影像");
@@ -43,6 +44,14 @@ pub async fn run(_state: &AppState, client: &ApiClient) -> Result<(), E2eError> 
         .collect()
         .await?;
     assert!(original == std::fs::read(img_dir.join("1.jpg"))?);
+
+    info!("删除影像");
+    client.delete_visual(VisualId(2)).await?;
+    client.delete_visual(VisualId(3)).await?;
+    client.delete_visual(VisualId(4)).await?;
+
+    let visuals = client.get_visual_list().await?;
+    assert!(visuals.records.len() == 1);
 
     Ok(())
 }
