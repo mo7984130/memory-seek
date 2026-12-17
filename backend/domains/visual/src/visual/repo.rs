@@ -1,4 +1,4 @@
-use crate::{error::VisualResult, visual::mapper};
+use crate::{error::VisualResult, ids::OwnedVisualId, visual::mapper};
 use common_core::{
     contextual::ext::{EmitIfErrExt, IntoContextualExt},
     ext::result::ToOkExt,
@@ -8,7 +8,7 @@ use constant::RedisKeys::{self, visual::CACHE_DEFAULT_VISUAL_LIST_IDS_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
 use sea_orm::{ConnectionTrait, DatabaseTransaction};
-use type_core::{UserId, VisualId};
+use type_core::VisualId;
 use type_visual::{
     entity::viusal::{NewVisual, VisualRecord},
     model::visual::{GetVisualListParam, TimeVisualIdCursor},
@@ -57,20 +57,21 @@ impl VisualRepo {
     pub(super) async fn load_visual_records(
         &self,
         db: &impl ConnectionTrait,
-        _user_id: UserId,
-        visual_ids: &[VisualId],
-    ) -> VisualResult<Vec<Option<VisualRecord>>> {
-        let visuals = self
-            .cache_visual_info
+        visual_ids: Vec<VisualId>,
+    ) -> VisualResult<Vec<VisualRecord>> {
+        self.cache_visual_info
             .get_or_load_batch(
-                visual_ids,
+                &visual_ids,
                 |id| RedisKeys::visual::cache_visual_info(*id),
                 RedisKeys::visual::CACHE_VISUAL_INFO_TTL,
                 |miss_ids| async move { mapper::query_by_ids(db, &miss_ids).await },
                 |visual| visual.id,
             )
-            .await?;
-        Ok(visuals)
+            .await?
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .to_ok()
     }
 
     pub(super) async fn get_default_visual_list(
@@ -93,14 +94,13 @@ impl VisualRepo {
     pub(super) async fn delete(
         &self,
         txn: &DatabaseTransaction,
-        user_id: UserId,
-        visual_id: VisualId,
+        visual_id: OwnedVisualId,
     ) -> VisualResult<VisualRecord> {
-        let record = mapper::delete(txn, user_id, visual_id)
+        let record = mapper::delete(txn, visual_id)
             .await?
-            .ok_or(VisualError::NotBelong(visual_id))?;
+            .ok_or(VisualError::VisualNotOwned(visual_id.raw()))?;
         self.cache_visual_info
-            .invalidate(&RedisKeys::visual::cache_visual_info(visual_id))
+            .invalidate(&RedisKeys::visual::cache_visual_info(visual_id.raw()))
             .await
             .into_contextual()?;
         self.cache_default_visual_list

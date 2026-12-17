@@ -18,7 +18,10 @@ use type_visual::{
     visual_kind::VisualKind,
 };
 
-use crate::error::{VisualError, VisualResult};
+use crate::{
+    error::{VisualError, VisualResult},
+    ids::{OwnedCollectionId, OwnedCollectionIds},
+};
 
 pub async fn query_list(
     db: &impl ConnectionTrait,
@@ -51,12 +54,11 @@ pub async fn query_list(
 
 pub async fn deletes(
     db: &impl ConnectionTrait,
-    user_id: UserId,
-    collection_ids: &[CollectionId],
+    collection_ids: &OwnedCollectionIds,
 ) -> VisualResult<()> {
     Entity::delete_many()
-        .filter(Column::Id.is_in(collection_ids.iter().copied()))
-        .filter(Column::UserId.eq(user_id))
+        .filter(Column::Id.is_in(collection_ids.raws().iter().copied()))
+        .filter(Column::UserId.eq(collection_ids.owner()))
         .exec(db)
         .await
         .into_contextual()?;
@@ -77,14 +79,13 @@ pub async fn create(
 
 pub async fn change_info(
     db: &impl ConnectionTrait,
-    user_id: UserId,
-    collection_id: CollectionId,
+    owned_collection_id: OwnedCollectionId,
     name: Option<String>,
     description: Option<Option<String>>,
 ) -> VisualResult<CollectionRecord> {
     let mut update = Entity::update_many()
-        .filter(Column::Id.eq(collection_id))
-        .filter(Column::UserId.eq(user_id));
+        .filter(Column::Id.eq(owned_collection_id.raw()))
+        .filter(Column::UserId.eq(owned_collection_id.owner()));
 
     if let Some(name) = name {
         update = update.col_expr(Column::Name, Expr::value(name));
@@ -104,11 +105,11 @@ pub async fn change_info(
         .to_ok()
 }
 
-pub async fn ensure_belong(
+pub async fn ensure_owned(
     db: &impl ConnectionTrait,
     user_id: UserId,
     collection_id: CollectionId,
-) -> VisualResult<()> {
+) -> VisualResult<OwnedCollectionId> {
     let id = Entity::find()
         .filter(Column::UserId.eq(user_id))
         .filter(Column::Id.eq(collection_id))
@@ -119,21 +120,21 @@ pub async fn ensure_belong(
         .await
         .into_contextual()?;
 
-    if id.is_none() {
-        Err(VisualError::CollectionNotFound)
-    } else {
-        Ok(())
+    match id {
+        None => Err(VisualError::CollectionNotFound),
+        Some(id) => Ok(OwnedCollectionId::new(id, user_id)),
     }
 }
 
-pub async fn ensure_belongs(
+pub async fn ensure_owneds(
     db: &impl ConnectionTrait,
     user_id: UserId,
-    collection_ids: &[CollectionId],
-) -> VisualResult<()> {
+    collection_ids: Vec<CollectionId>,
+) -> VisualResult<OwnedCollectionIds> {
+    let len = collection_ids.len();
     let ids = Entity::find()
         .filter(Column::UserId.eq(user_id))
-        .filter(Column::Id.is_in(collection_ids.iter().copied()))
+        .filter(Column::Id.is_in(collection_ids))
         .select_only()
         .column(Column::Id)
         .into_tuple::<CollectionId>()
@@ -141,16 +142,16 @@ pub async fn ensure_belongs(
         .await
         .into_contextual()?;
 
-    if ids.len() != collection_ids.len() {
+    if ids.len() != len {
         Err(VisualError::CollectionNotFound)
     } else {
-        Ok(())
+        OwnedCollectionIds::new(ids, user_id).to_ok()
     }
 }
 
 pub async fn delta_visual_count_and_cover(
     db: &impl ConnectionTrait,
-    collection_id: CollectionId,
+    collection_id: OwnedCollectionId,
     delta: i64,
     cover: Option<VisualRecord>,
 ) -> VisualResult<CollectionRecord> {
@@ -171,7 +172,7 @@ pub async fn delta_visual_count_and_cover(
     };
 
     update
-        .filter(Column::Id.eq(collection_id))
+        .filter(Column::Id.eq(collection_id.raw()))
         .exec_with_returning(db)
         .await
         .into_contextual()?

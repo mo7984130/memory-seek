@@ -1,3 +1,5 @@
+use std::error::Error;
+
 use api::error::ApiError;
 use common_core::contextual::ContextualError;
 
@@ -11,6 +13,9 @@ pub enum E2eError {
 
     #[error("Io错误: {0}")]
     Io(#[from] std::io::Error),
+
+    #[error("构建错误")]
+    Build(#[from] Box<dyn Error>),
 
     #[error("内部错误: {0}")]
     Internal(#[from] ContextualError),

@@ -20,3 +20,5 @@ serde = { workspace = true, features = ["rc"] }
 postcard.workspace = true
 # 编码
 base64.workspace = true
+# 宏解析
+paste.workspace = true

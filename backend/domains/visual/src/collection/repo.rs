@@ -3,7 +3,7 @@ use constant::RedisKeys::{self, visual::CACHE_COLLECTION_LIST_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
 use sea_orm::{ConnectionTrait, DatabaseTransaction};
-use type_core::{CollectionId, UserId, VisualId};
+use type_core::UserId;
 use type_visual::{
     entity::collection::{CollectionRecord, NewCollection},
     model::collection::{
@@ -15,6 +15,7 @@ use type_visual::{
 use crate::{
     collection::{collection_mapper, collection_visual_mapper},
     error::{VisualError, VisualResult},
+    ids::{ExistingVisualId, OwnedCollectionId, OwnedCollectionIds},
 };
 
 pub struct CollectionRepo {
@@ -46,12 +47,11 @@ impl CollectionRepo {
     pub async fn add_visuals(
         &self,
         txn: &DatabaseTransaction,
-        user_id: UserId,
-        collection_id: CollectionId,
-        visual_ids: &[VisualId],
+        owned_collection_id: OwnedCollectionId,
+        visual_ids: &[ExistingVisualId],
     ) -> VisualResult<()> {
-        collection_visual_mapper::add_visuals(txn, user_id, collection_id, visual_ids).await?;
-        self.on_change(user_id).await?;
+        collection_visual_mapper::add_visuals(txn, owned_collection_id, visual_ids).await?;
+        self.on_change(owned_collection_id.owner()).await?;
         Ok(())
     }
 }
@@ -61,19 +61,17 @@ impl CollectionRepo {
     pub(super) async fn change_info(
         &self,
         db: &impl ConnectionTrait,
-        user_id: UserId,
-        collection_id: CollectionId,
+        owned_collection_id: OwnedCollectionId,
         req: &ChangeCollectionInfoParam,
     ) -> VisualResult<CollectionRecord> {
         let record = collection_mapper::change_info(
             db,
-            user_id,
-            collection_id,
+            owned_collection_id,
             req.name.clone(),
             req.description.clone(),
         )
         .await?;
-        self.on_change(user_id).await?;
+        self.on_change(owned_collection_id.owner()).await?;
         Ok(record)
     }
 }
@@ -118,25 +116,21 @@ impl CollectionRepo {
     pub(super) async fn deletes(
         &self,
         db: &DatabaseTransaction,
-        user_id: UserId,
-        collection_ids: &[CollectionId],
+        collection_ids: &OwnedCollectionIds,
     ) -> VisualResult<()> {
-        collection_mapper::deletes(db, user_id, collection_ids).await?;
-        self.on_change(user_id).await?;
+        collection_mapper::deletes(db, collection_ids).await?;
+        self.on_change(collection_ids.owner()).await?;
         Ok(())
     }
 
     pub async fn remove_visuals(
         &self,
         txn: &DatabaseTransaction,
-        user_id: UserId,
-        collection_id: CollectionId,
-        visual_ids: &[VisualId],
+        collection_id: OwnedCollectionId,
+        visual_ids: &[ExistingVisualId],
     ) -> VisualResult<u64> {
-        let rows =
-            collection_visual_mapper::remove_visuals(txn, user_id, collection_id, visual_ids)
-                .await?;
-        self.on_change(user_id).await?;
+        let rows = collection_visual_mapper::remove_visuals(txn, collection_id, visual_ids).await?;
+        self.on_change(collection_id.owner()).await?;
         Ok(rows)
     }
 }

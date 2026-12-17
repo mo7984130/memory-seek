@@ -25,7 +25,7 @@ impl Client {
         let client = ApiClient::new(
             ApiConfig::default(),
             TokioRuntimeTransport::default(),
-            FileStorage::new(dir::config_dir().join("cred.json"))?,
+            FileStorage::new(dir::config_dir())?,
         );
         let (tx, rx) = mpsc::unbounded_channel();
         client.register_unauth_callback(move || match tx.send(()) {

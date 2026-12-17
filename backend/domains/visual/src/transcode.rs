@@ -18,6 +18,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tracing::{info, warn};
 use type_core::VisualId;
+use video_processor::probe::Ffmpeg;
 
 use crate::{error::VisualResult, process::VisualProcessConfig, visual};
 
@@ -55,6 +56,7 @@ pub struct VideoTranscodeHandler {
     db: DatabaseConnection,
     tmp_dir: PathBuf,
     config: VisualProcessConfig,
+    ffmpeg: Ffmpeg,
 }
 
 impl VideoTranscodeHandler {
@@ -63,12 +65,14 @@ impl VideoTranscodeHandler {
         db: DatabaseConnection,
         tmp_dir: PathBuf,
         config: VisualProcessConfig,
+        ffmpeg: Ffmpeg,
     ) -> Self {
         Self {
             db,
             s3,
             tmp_dir,
             config,
+            ffmpeg,
         }
     }
 
@@ -92,6 +96,7 @@ impl VideoTranscodeHandler {
         let started = Instant::now();
         run_ffmpeg(
             &self.config,
+            &self.ffmpeg,
             payload.derivative,
             input.path(),
             output.path(),
@@ -195,11 +200,12 @@ pub enum TranscodeError {
 
 async fn run_ffmpeg(
     cfg: &VisualProcessConfig,
+    ffmpeg: &Ffmpeg,
     kind: TranscodeDerivative,
     input: &Path,
     output: &Path,
 ) -> Result<(), TranscodeError> {
-    let mut cmd = Command::new(&cfg.ffmpeg_path);
+    let mut cmd = Command::new(ffmpeg.path());
     cmd.args(build_args(cfg, kind, input, output));
     cmd.kill_on_drop(true);
     #[cfg(unix)]

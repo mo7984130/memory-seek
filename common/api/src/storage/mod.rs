@@ -21,6 +21,11 @@ impl StorageEntry {
 }
 
 pub trait Storage: Send + Sync + 'static {
+    /// 绑定当前操作用户，后续读写落到该用户对应的存储空间。
+    fn bind_user(&self, _username: &str) -> Result<(), StorageError> {
+        Ok(())
+    }
+
     fn get<T>(&self, key: &str) -> Result<Option<T>, StorageError>
     where
         T: DeserializeOwned;

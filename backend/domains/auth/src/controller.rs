@@ -17,8 +17,8 @@ use common_web::{
 };
 use tracing::warn;
 use type_auth::{
-    InviterCodeResponse, LoginRequest, LoginResponse, RefreshAccessTokenResponse, RegisterRequest,
-    SendEmailRequest, UpdateNicknameRequest, UserInfo,
+    GetOtherUserInfoParam, InviterCodeResponse, LoginRequest, LoginResponse, OtherUserInfo,
+    RefreshAccessTokenResponse, RegisterRequest, SendEmailRequest, UpdateNicknameRequest, UserInfo,
 };
 use type_core::{UserId, visual::VisualTokenView};
 
@@ -32,6 +32,7 @@ impl ControllerRouter for AuthController {
     fn protected_routes() -> Router<std::sync::Arc<Self::State>> {
         Router::new()
             .route("/inviter-code", post(Self::generate_inviter_code))
+            .route("/", get(Self::get_other_user_info))
             .route("/me", get(Self::get_user_self_info))
             .route("/nickname", post(Self::update_nickname))
             .route("/avatar", post(Self::upload_avatar))
@@ -175,6 +176,14 @@ impl AuthController {
         AuthUser(user_id): AuthUser,
     ) -> Result<R<UserInfo>, WebError> {
         R::ok(AuthService::get_user_self_info(state, user_id).await?).to_ok()
+    }
+
+    pub async fn get_other_user_info(
+        State(state): State<Arc<AuthState>>,
+        AuthUser(user_id): AuthUser,
+        ValidatedJson(req): ValidatedJson<GetOtherUserInfoParam>,
+    ) -> Result<R<Vec<OtherUserInfo>>, WebError> {
+        R::ok(AuthService::get_other_user_info(state, user_id, req).await?).to_ok()
     }
 }
 

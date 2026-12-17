@@ -2,9 +2,9 @@ use server::state::AppState;
 
 use crate::{ApiClient, error::E2eError};
 
-mod auth;
+pub mod auth;
 mod user;
-mod visual;
+pub mod visual;
 
 pub async fn run(state: &AppState, client: &ApiClient) -> Result<(), E2eError> {
     auth::run(state, client).await?;

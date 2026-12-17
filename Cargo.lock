@@ -2465,6 +2465,7 @@ version = "0.9.3"
 dependencies = [
  "api",
  "bytes",
+ "clap",
  "common-core",
  "constant",
  "reqwest 0.13.5",
@@ -8427,6 +8428,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "video-processor",
  "visual",
 ]
 
@@ -9655,6 +9657,7 @@ dependencies = [
  "base64 0.23.1",
  "common-core",
  "derive_more",
+ "paste",
  "postcard",
  "sea-orm",
  "serde",
@@ -9947,6 +9950,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "video-processor"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "visual"
 version = "0.16.1"
 dependencies = [
@@ -9977,6 +9989,7 @@ dependencies = [
  "type-core",
  "type-visual",
  "uuid",
+ "video-processor",
 ]
 
 [[package]]

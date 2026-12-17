@@ -20,21 +20,21 @@ pub const THUMBNAIL_WEBP_QUALITY: u8 = 75;
 pub const PREVIEW_WIDTH: u32 = 1920;
 pub const PREVIEW_WEBP_QUALITY: u8 = 80;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone, Copy)]
 pub enum ImageTokenType {
     Thumbnail,
     Preview,
     Original,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone, Copy)]
 pub enum VideoTokenType {
     Thumbnail,
     Preview,
     Original,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone, Copy)]
 pub enum VisualTokenKind {
     Image(ImageTokenType),
     Video(VideoTokenType),

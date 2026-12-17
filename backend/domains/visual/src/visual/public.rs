@@ -3,6 +3,7 @@ use std::{path::Path, sync::Arc};
 use crate::{
     collection,
     error::{VisualError, VisualResult},
+    ids::ExistingVisualId,
     like,
     process::VisualDownloadData,
     transcode::{
@@ -44,7 +45,7 @@ pub async fn get_visual_info(
     user_id: UserId,
     visual_id: VisualId,
 ) -> VisualResult<VisualView> {
-    load_visuals_views(&state, &state.db, user_id, &[visual_id])
+    load_visuals_views(&state, &state.db, user_id, vec![visual_id])
         .await?
         .pop()
         .ok_or(VisualError::VisualNotExist(visual_id))
@@ -121,7 +122,7 @@ async fn do_upload(
         .map_err(|err| VisualError::MediaValidateFail(err.to_string()))?;
     // 去重
     if let Some(id) = mapper::exists_by_hash(&state.db, &hash).await? {
-        return Err(VisualError::VisualExist(id));
+        return Err(VisualError::VisualExist(id.raw()));
     }
     // 更新数据库
     let file_id = format!("visual/{}", uuid::Uuid::now_v7().simple());
@@ -260,10 +261,14 @@ pub async fn get_visual_list(
         mapper::query_page(&state.db, req.cursor, req.size).await?
     };
 
-    let visual_ids: Vec<VisualId> = page.records.iter().map(|record| record.id).collect();
+    let visual_ids: Vec<_> = page
+        .records
+        .iter()
+        .map(|record| ExistingVisualId::new(record.id))
+        .collect();
     let is_liked = like::is_liked(&state.db, user_id, &visual_ids).await?;
     let page = page.try_map_entity(|record| {
-        let is_like = is_liked.contains(&record.id);
+        let is_like = is_liked.contains(&ExistingVisualId::new(record.id));
         VisualView::from_record(record, user_id, is_like, &state.token_cipher)
     })?;
 
@@ -280,21 +285,27 @@ pub async fn download_visual(
 
     let data = state
         .visual_process
-        .process(&state.s3_client, &token.file_id, token.kind, token.format)
+        .process(&state.s3_client, &token)
         .await?;
 
     Ok(data)
 }
 
-#[tracing::instrument(skip_all
-    , fields(user_id = %user_id))]
+#[tracing::instrument(
+    skip_all,
+    fields(user_id = %user_id)
+)]
 pub async fn delete(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     // 删除数据库记录
     let record = db_transaction!(&state.db, |txn| {
-        mapper::ensure_exist(txn, visual_id).await?;
-        let record = state.visual_repo.delete(txn, user_id, visual_id).await?;
+        let visual_id = mapper::ensure_owned(txn, user_id, visual_id).await?;
+        // visual
+        let record = state.visual_repo.delete(txn, visual_id).await?;
+        // like
         like::delete(txn, visual_id).await?;
-        collection::delete_by_visual_id(state, txn, user_id, visual_id).await?;
+        // collection
+        collection::delete_by_visual_id(state, txn, visual_id).await?;
+        // todo timeline
 
         AuditRecorder::append(
             txn,

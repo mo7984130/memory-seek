@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
 use sea_orm::DatabaseTransaction;
-use type_core::{CollectionId, UserId, VisualId};
+use type_core::VisualId;
 use type_visual::entity::viusal::VisualRecord;
 
 use crate::{
     collection::{collection_mapper, collection_visual_mapper},
     error::VisualResult,
+    ids::OwnedVisualId,
     state::VisualState,
     visual,
 };
@@ -14,32 +15,26 @@ use crate::{
 pub async fn delete_by_visual_id(
     state: &VisualState,
     txn: &DatabaseTransaction,
-    user_id: UserId,
-    visual_id: VisualId,
+    visual_id: OwnedVisualId,
 ) -> VisualResult<()> {
-    let affected: Vec<(CollectionId, u64)> =
-        collection_visual_mapper::delete_by_visual_id(txn, visual_id).await?;
+    // 删除收藏夹里面的影像
+    let affected = collection_visual_mapper::delete_by_visual_id(txn, visual_id).await?;
     if affected.is_empty() {
         return Ok(());
     }
 
-    let collection_ids: Vec<CollectionId> = affected.iter().map(|(cid, _)| *cid).collect();
-
+    // 更新影响到的收藏夹
+    let collection_ids = affected.iter().map(|(cid, _)| *cid).collect::<Vec<_>>();
     // 每个 collection 当前最新的 visual（封面候选）
-    let covers: HashMap<CollectionId, Option<VisualId>> =
-        collection_visual_mapper::query_first_visuals(txn, &collection_ids).await?;
-
+    let covers = collection_visual_mapper::query_first_visuals(txn, &collection_ids).await?;
     // 收集所有需要加载的 VisualId（去掉 None）
-    let visual_ids: Vec<VisualId> = covers.values().flatten().copied().collect();
-
+    let visual_ids = covers.values().flatten().copied().collect();
     // 一次性加载 VisualRecord
-    let records: Vec<VisualRecord> =
-        visual::load_visuals_records(state, txn, user_id, &visual_ids).await?;
+    let records: Vec<VisualRecord> = visual::load_visuals_records(state, txn, visual_ids).await?;
 
     // 建索引，方便按 id 找 record
     let record_map: HashMap<VisualId, VisualRecord> =
         records.into_iter().map(|r| (r.id, r)).collect();
-
     // 组装批量更新参数
     for (collection_id, rows) in affected {
         let delta = -(rows as i64);

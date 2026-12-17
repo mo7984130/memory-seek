@@ -9,7 +9,7 @@ use sea_orm::{
     ColumnTrait, Condition, ConnectionTrait, EntityTrait, FromQueryResult, QueryFilter,
     QuerySelect, sea_query::Expr,
 };
-use type_auth::{ActiveModel, Column, Entity, UserRecord};
+use type_auth::{ActiveModel, Column, Entity, OtherUserInfo, UserRecord};
 use type_core::UserId;
 
 use crate::error::AuthError;
@@ -267,6 +267,30 @@ impl AuthMapper {
             (Some(token), Some(expire_at)) if expire_at > time::now() => Ok(Some(token)),
             _ => Ok(None),
         }
+    }
+
+    pub async fn query_other_user_info(
+        db: &impl ConnectionTrait,
+        user_ids: &[UserId],
+    ) -> Result<Vec<OtherUserInfo>> {
+        Entity::find()
+            .filter(Column::Id.is_in(user_ids.iter().copied()))
+            .select_only()
+            .column(Column::Id)
+            .column(Column::Username)
+            .column(Column::Nickname)
+            .into_tuple::<(UserId, String, String)>()
+            .all(db)
+            .await
+            .into_contextual()?
+            .into_iter()
+            .map(|(id, username, nickname)| OtherUserInfo {
+                id,
+                username,
+                nickname,
+            })
+            .collect::<Vec<_>>()
+            .to_ok()
     }
 }
 

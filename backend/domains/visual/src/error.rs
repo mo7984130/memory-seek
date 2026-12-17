@@ -9,6 +9,12 @@ pub enum VisualError {
     #[error("影像不存在: {0}")]
     VisualNotExist(VisualId),
 
+    #[error("影像不属于你: {0}")]
+    VisualNotOwned(VisualId),
+
+    #[error("部分影像不存在")]
+    VisualPartNotExist,
+
     #[error("上传服务繁忙, 稍后再试")]
     UploadBusy,
 
@@ -33,11 +39,11 @@ pub enum VisualError {
     #[error("已经喜欢该影像了")]
     AlreadyLike(VisualId),
 
-    #[error("该影像不属于你")]
-    NotBelong(VisualId),
-
     #[error("未找到该收藏夹")]
     CollectionNotFound,
+
+    #[error("影像已经在收藏夹中了")]
+    VisualAlreadyInCollection(VisualId),
 
     #[error("非法的VisualToken")]
     BadVisualTokenStr,

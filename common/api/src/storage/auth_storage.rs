@@ -49,11 +49,13 @@ impl<S: Storage> AuthStorage<S> {
         self.storage.set(
             ACCESS_TOKEN_PAIR_KEY,
             (access_token, access_token_expire_at),
-        )
+        )?;
+        self.storage.flush()
     }
 
     pub fn remove_access_token(&self) -> Result<()> {
-        self.storage.remove(ACCESS_TOKEN_PAIR_KEY)
+        self.storage.remove(ACCESS_TOKEN_PAIR_KEY)?;
+        self.storage.flush()
     }
 
     pub fn refresh_token(&self) -> Result<Option<String>> {
@@ -74,6 +76,8 @@ impl<S: Storage> AuthStorage<S> {
     }
 
     pub fn login(&self, resp: &LoginResponse) -> Result<()> {
+        self.storage.bind_user(&resp.user.username)?;
+
         self.storage.set(USER_ID_KEY, resp.user.id)?;
         self.storage.set(
             ACCESS_TOKEN_PAIR_KEY,
@@ -83,15 +87,21 @@ impl<S: Storage> AuthStorage<S> {
             REFRESH_TOKEN_PAIR_KEY,
             (resp.refresh_token.clone(), resp.refresh_token_expire_at),
         )?;
+        self.storage.flush()?;
         Ok(())
     }
 
     pub fn clear(&self) -> Result<()> {
         self.storage
-            .remove_many([USER_ID_KEY, ACCESS_TOKEN_PAIR_KEY, REFRESH_TOKEN_PAIR_KEY])
+            .remove_many([USER_ID_KEY, ACCESS_TOKEN_PAIR_KEY, REFRESH_TOKEN_PAIR_KEY])?;
+        self.storage.flush()
     }
 
     pub fn check_login(&self) -> Result<bool> {
         Ok(self.user_id()?.is_some() && self.refresh_token()?.is_some())
+    }
+
+    pub fn bind_user(&self, username: &str) -> Result<()> {
+        self.storage.bind_user(username)
     }
 }

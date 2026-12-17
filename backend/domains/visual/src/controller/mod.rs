@@ -50,8 +50,10 @@ impl From<VisualError> for WebError {
             VisualError::BadVisualTokenStr => WebError::bad_request(value.to_string()),
             VisualError::AlreadyLike(_) => WebError::bad_request(value.to_string()),
             VisualError::NotReadyLike(_) => WebError::bad_request(value.to_string()),
-            VisualError::NotBelong(_) => WebError::bad_request(value.to_string()),
+            VisualError::VisualNotOwned(_) => WebError::bad_request(value.to_string()),
             VisualError::CollectionNotFound => WebError::bad_request(value.to_string()),
+            VisualError::VisualPartNotExist => WebError::bad_request(value.to_string()),
+            VisualError::VisualAlreadyInCollection(_) => WebError::bad_request(value.to_string()),
         }
     }
 }

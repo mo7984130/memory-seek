@@ -11,7 +11,7 @@ use common_core::contextual::{ContextualError, ext::IntoContextualExt};
 use futures_util::{Stream, TryStreamExt};
 use serde::{Deserialize, Serialize};
 use type_core::visual::VisualFormat;
-use type_visual::visual_token::{VideoTokenType, VisualTokenKind};
+use type_visual::visual_token::{VideoTokenType, VisualToken, VisualTokenKind};
 
 mod local;
 mod oss;
@@ -32,16 +32,16 @@ pub trait VisualProcess: Send + Sync + 'static {
     async fn process(
         &self,
         s3: &s3_client::S3Client,
-        file_id: &str,
-        kind: type_visual::visual_token::VisualTokenKind,
-        format: VisualFormat,
+        token: &VisualToken,
     ) -> VisualResult<VisualDownloadData> {
-        match kind {
+        match token.kind {
             VisualTokenKind::Image(image_kind) => {
-                self.process_image(s3, file_id, image_kind, format).await
+                self.process_image(s3, &token.file_id, image_kind, token.format)
+                    .await
             }
             VisualTokenKind::Video(video_kind) => {
-                self.process_video(s3, file_id, video_kind, format).await
+                self.process_video(s3, &token.file_id, video_kind, token.format)
+                    .await
             }
         }
     }
@@ -112,8 +112,6 @@ pub struct VisualProcessConfig {
     // 是否使用OSS作为处理后端
     // 否的话为本地
     oss: bool,
-    #[serde(default = "default_ffmpeg_path")]
-    pub ffmpeg_path: String,
     #[serde(default = "default_thumb_duration")]
     pub thumb_duration_secs: u32,
     #[serde(default = "default_thumb_width")]
@@ -129,7 +127,6 @@ impl Default for VisualProcessConfig {
     fn default() -> Self {
         Self {
             oss: true,
-            ffmpeg_path: default_ffmpeg_path(),
             thumb_duration_secs: default_thumb_duration(),
             thumb_max_width: default_thumb_width(),
             preview_max_height: default_preview_height(),
@@ -137,9 +134,6 @@ impl Default for VisualProcessConfig {
             av1_preset: default_av1_preset(),
         }
     }
-}
-fn default_ffmpeg_path() -> String {
-    "ffmpeg".to_owned()
 }
 fn default_thumb_duration() -> u32 {
     4
@@ -167,9 +161,6 @@ impl VisualProcessConfig {
     }
 
     pub fn validate(&self) -> std::result::Result<(), String> {
-        if self.ffmpeg_path.trim().is_empty() {
-            return Err("ffmpeg_path 不能为空".to_owned());
-        }
         if self.thumb_max_width == 0 || self.preview_max_height == 0 {
             return Err("缩略/预览尺寸必须大于 0".to_owned());
         }

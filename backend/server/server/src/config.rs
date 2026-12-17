@@ -33,6 +33,10 @@ pub struct AppConfig {
     #[serde(default)]
     pub visual_config: visual::config::VisualConfig,
 
+    #[cfg(feature = "ffmpeg")]
+    #[serde(default)]
+    pub video_processor_config: video_processor::config::VideoProcessorConfig,
+
     #[cfg(feature = "job")]
     #[serde(default)]
     pub job_config: dc_task::config::TaskConfig,

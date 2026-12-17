@@ -16,6 +16,8 @@ members = [
     "backend/libs/media_validator",
     "backend/libs/s3_client",
     "backend/libs/image_processor",
+    "backend/libs/video_processor",
+
     "backend/domains/constant",
     "backend/domains/audit",
     "backend/domains/auth",
@@ -61,6 +63,7 @@ email_client.path = "backend/libs/email_client"
 media_validator.path = "backend/libs/media_validator"
 s3-client.path = "backend/libs/s3_client"
 image_processor.path = "backend/libs/image_processor"
+video-processor.path = "backend/libs/video_processor"
 
 constant.path = "backend/domains/constant"
 audit.path = "backend/domains/audit"
@@ -125,6 +128,8 @@ futures-util = "0.3.34"
 blake3 = "1.8.9"
 # 临时文件
 tempfile = "3.27.0"
+# 宏解析
+paste = "1.0"
 
 # 邮件
 lettre = "0.11.26"

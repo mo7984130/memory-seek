@@ -13,6 +13,7 @@ use multi_level_cache::CacheConfig;
 use s3_client::S3Client;
 use sea_orm::DatabaseConnection;
 use tokio::sync::Semaphore;
+use video_processor::probe::Ffmpeg;
 
 use crate::{
     collection::CollectionRepo, config::VisualConfig, process::VisualProcess,
@@ -25,8 +26,10 @@ pub struct VisualState {
     pub s3_client: S3Client,
     pub upload_semaphore: Arc<tokio::sync::Semaphore>,
     pub dirs: Dirs,
-    pub visual_process: Box<dyn VisualProcess>,
     pub task_queue: TaskQueue,
+
+    pub visual_process: Box<dyn VisualProcess>,
+    pub ffmpeg: Ffmpeg,
 
     pub visual_repo: VisualRepo,
     pub collection_repo: CollectionRepo,
@@ -41,8 +44,6 @@ impl FromRegistry for VisualState {
         let dirs: Dirs = registry.get_dep("Visual", "Dirs")?;
 
         let cache_config: CacheConfig = registry.get_dep("Visual", "CacheConfig")?;
-        let visual_config: VisualConfig = registry.get_dep("Visual", "VisualConfig")?;
-
         let visual_repo = VisualRepo::new(redis.clone(), cache_config);
         let collection_repo = CollectionRepo::new(redis.clone(), cache_config);
 
@@ -53,7 +54,9 @@ impl FromRegistry for VisualState {
                 * 2,
         ));
 
+        let visual_config: VisualConfig = registry.get_dep("Visual", "VisualConfig")?;
         let visual_process = visual_config.process_config.backend();
+        let ffmpeg: Ffmpeg = registry.get_dep("Visual", "Ffmpeg")?;
 
         let task_runtime: TaskRuntime = registry.get_dep("Visual", "TaskRuntime")?;
         task_runtime
@@ -62,6 +65,7 @@ impl FromRegistry for VisualState {
                 db.clone(),
                 dirs.tmp.clone(),
                 visual_config.process_config,
+                ffmpeg.clone(),
             ))
             .contextual_error(
                 common_core::contextual::Reason::BuildFail,
@@ -74,8 +78,10 @@ impl FromRegistry for VisualState {
             s3_client,
             upload_semaphore,
             dirs,
-            visual_process,
             task_queue: task_runtime.queue().clone(),
+
+            visual_process,
+            ffmpeg,
 
             visual_repo,
             collection_repo,

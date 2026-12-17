@@ -67,6 +67,13 @@ impl<T: Transport, S: Storage> ApiClient<T, S> {
         }
     }
 
+    /// 切换到指定用户名的本地凭据，不发起网络请求，也不校验密码。
+    /// 用于启动恢复、测试复用已有账号凭据等场景。
+    pub fn switch_user(&self, username: &str) -> ApiResult<()> {
+        self.inner.storage.bind_user(username)?;
+        Ok(())
+    }
+
     pub fn register_unauth_callback<F>(&self, callback: F)
     where
         F: Fn() + Send + Sync + 'static,

@@ -30,3 +30,5 @@ thiserror.workspace = true
 uuid.workspace = true
 # 字节
 bytes.workspace = true
+# cli
+clap = { workspace = true, features = ["derive"] }

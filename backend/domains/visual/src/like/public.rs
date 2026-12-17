@@ -16,9 +16,9 @@ use crate::{
 )]
 pub async fn like(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     db_transaction!(&state.db, |txn| {
-        visual::ensure_exist(txn, visual_id).await?;
+        let visual_id = visual::ensure_exist(txn, visual_id).await?;
         if !db::like(txn, user_id, visual_id).await? {
-            return Err(VisualError::AlreadyLike(visual_id));
+            return Err(VisualError::AlreadyLike(visual_id.raw()));
         }
         visual::add_like_count(txn, visual_id).await?;
         Ok::<_, VisualError>(())
@@ -36,8 +36,9 @@ pub async fn like(state: &VisualState, user_id: UserId, visual_id: VisualId) -> 
 )]
 pub async fn unlike(state: &VisualState, user_id: UserId, visual_id: VisualId) -> VisualResult<()> {
     db_transaction!(&state.db, |txn| {
+        let visual_id = visual::ensure_exist(txn, visual_id).await?;
         if !db::unlike(txn, user_id, visual_id).await? {
-            return Err(VisualError::NotReadyLike(visual_id));
+            return Err(VisualError::NotReadyLike(visual_id.raw()));
         }
         visual::sub_like_count(txn, visual_id).await?;
         Ok::<_, VisualError>(())

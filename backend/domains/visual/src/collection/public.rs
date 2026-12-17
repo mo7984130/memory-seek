@@ -47,15 +47,15 @@ pub async fn get_collection_visual_list(
 ) -> VisualResult<CursorPage<VisualView, TimeVisualIdCursor>> {
     let cursor = req.cursor;
     let size = req.size.unwrap_or(DEFAULT_GET_COLLECTION_VISUAL_LIST_SIZE);
-    let page =
-        collection_visual_mapper::query_list(&state.db, user_id, collection_id, cursor, size)
-            .await?;
+
+    let collection_id = collection_mapper::ensure_owned(&state.db, user_id, collection_id).await?;
+    let page = collection_visual_mapper::query_list(&state.db, collection_id, cursor, size).await?;
     let CursorPage {
         records: visual_ids,
         next_cursor,
         has_more,
     } = page;
-    let views = visual::load_visuals_views(state, &state.db, user_id, &visual_ids).await?;
+    let views = visual::load_visuals_views(state, &state.db, user_id, visual_ids).await?;
 
     let page = CursorPage {
         records: views,
@@ -72,12 +72,9 @@ pub async fn deletes(
 ) -> VisualResult<()> {
     let collection_ids = req.collection_ids;
     db_transaction!(&state.db, |txn| {
-        collection_mapper::ensure_belongs(txn, user_id, &collection_ids).await?;
-        state
-            .collection_repo
-            .deletes(txn, user_id, &collection_ids)
-            .await?;
-        collection_visual_mapper::deletes(txn, user_id, &collection_ids).await?;
+        let collection_ids = collection_mapper::ensure_owneds(txn, user_id, collection_ids).await?;
+        state.collection_repo.deletes(txn, &collection_ids).await?;
+        collection_visual_mapper::deletes(txn, &collection_ids).await?;
 
         AuditRecorder::append(
             txn,
@@ -133,9 +130,11 @@ pub async fn change_info(
     req: ChangeCollectionInfoParam,
 ) -> VisualResult<CollectionView> {
     let record = db_transaction!(&state.db, |txn| {
+        let owned_collection_id =
+            collection_mapper::ensure_owned(txn, user_id, collection_id).await?;
         let record = state
             .collection_repo
-            .change_info(txn, user_id, collection_id, &req)
+            .change_info(txn, owned_collection_id, &req)
             .await?;
 
         AuditRecorder::append(
@@ -166,19 +165,25 @@ pub async fn add_visuals(
 ) -> VisualResult<CollectionView> {
     let visual_ids = req.visual_ids;
     let record = db_transaction!(&state.db, |txn| {
-        collection_mapper::ensure_belong(txn, user_id, collection_id).await?;
+        // 效验收藏夹是否存在
+        let collection_id = collection_mapper::ensure_owned(txn, user_id, collection_id).await?;
+        // 效验影像是否存在
+        let visual_ids = visual::ensure_exists(txn, visual_ids).await?;
+        // 效验是否已经添加过
+        collection_visual_mapper::exists(txn, collection_id, &visual_ids).await?;
+
         state
             .collection_repo
-            .add_visuals(txn, user_id, collection_id, &visual_ids)
+            .add_visuals(txn, collection_id, &visual_ids)
             .await?;
 
         // 选取封面, 并且查询封面 file_id
         let cover = {
             let cover_visual_id = visual_ids.first().expect("Req效验保证不为空");
-            visual::load_visuals_records(state, txn, user_id, &[*cover_visual_id])
+            visual::load_visuals_records(state, txn, vec![cover_visual_id.raw()])
                 .await?
                 .pop()
-                .ok_or(VisualError::VisualNotExist(*cover_visual_id))?
+                .ok_or(VisualError::VisualNotExist(cover_visual_id.raw()))?
         };
 
         let record = collection_mapper::delta_visual_count_and_cover(
@@ -218,10 +223,11 @@ pub async fn remove_visuals(
 ) -> VisualResult<CollectionView> {
     let visual_ids = req.visual_ids;
     let record = db_transaction!(&state.db, |txn| {
-        collection_mapper::ensure_belong(txn, user_id, collection_id).await?;
+        let collection_id = collection_mapper::ensure_owned(txn, user_id, collection_id).await?;
+        let visual_ids = visual::ensure_exists(txn, visual_ids).await?;
         let rows = state
             .collection_repo
-            .remove_visuals(txn, user_id, collection_id, &visual_ids)
+            .remove_visuals(txn, collection_id, &visual_ids)
             .await?;
 
         let cover_visual_id =
@@ -230,7 +236,7 @@ pub async fn remove_visuals(
         let cover = match cover_visual_id {
             None => None,
             Some(visual_id) => Some(
-                visual::load_visuals_records(state, txn, user_id, &[visual_id])
+                visual::load_visuals_records(state, txn, vec![visual_id])
                     .await?
                     .pop()
                     .ok_or(VisualError::VisualNotExist(visual_id))?,

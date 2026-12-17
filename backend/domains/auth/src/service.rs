@@ -24,8 +24,9 @@ use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::task;
 use type_auth::{
-    CreateAdminArgs, InviterCodeResponse, LoginRequest, LoginResponse, RefreshAccessTokenResponse,
-    RegisterRequest, SendEmailRequest, UpdateNicknameRequest, UserInfo,
+    CreateAdminArgs, GetOtherUserInfoParam, InviterCodeResponse, LoginRequest, LoginResponse,
+    OtherUserInfo, RefreshAccessTokenResponse, RegisterRequest, SendEmailRequest,
+    UpdateNicknameRequest, UserInfo,
 };
 use type_core::UserId;
 use type_core::visual::VisualTokenView;
@@ -563,6 +564,20 @@ impl AuthService {
             Some(info) => Ok(info),
             None => Err(AuthError::UserNotFound),
         }
+    }
+
+    #[tracing::instrument(skip_all, fields(
+        user_id = %user_id
+    ))]
+    pub async fn get_other_user_info(
+        state: Arc<AuthState>,
+        user_id: UserId,
+        req: GetOtherUserInfoParam,
+    ) -> Result<Vec<OtherUserInfo>, AuthError> {
+        state
+            .repo
+            .get_other_user_info(&state.db, req.user_ids)
+            .await
     }
 }
 
