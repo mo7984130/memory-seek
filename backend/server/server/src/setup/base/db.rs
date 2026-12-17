@@ -33,6 +33,10 @@ pub async fn init(config: &AppConfig, registry: &mut TypeRegistry) -> Result<(),
         tracing::warn!("没有实体 crate 登记 schema 前缀, 表结构不会被同步");
     }
 
+    for init_fn in common_db::INIT_INDEXES {
+        init_fn(&db).await?;
+    }
+
     registry.insert(db);
     info!("数据库初始化成功");
     Ok(())

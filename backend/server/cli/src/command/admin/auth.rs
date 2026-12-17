@@ -1,10 +1,9 @@
 use auth::service::AuthService;
 use clap::Args;
 use common_core::contextual::ext::IntoContextualExt;
-use server::state::AppState;
 use type_auth::CreateAdminArgs;
 
-use crate::error::CliError;
+use crate::{error::CliError, state::CliState};
 
 /// `admin create` 参数
 #[derive(Args)]
@@ -22,7 +21,7 @@ pub struct AdminCreateArgs {
     pub nickname: String,
 }
 impl AdminCreateArgs {
-    pub async fn exec(self, state: &AppState) -> Result<(), CliError> {
+    pub async fn exec(self, state: &CliState) -> Result<(), CliError> {
         let password = rpassword::prompt_password("请输入密码: ").into_contextual()?;
         let confirm_password = rpassword::prompt_password("请重复密码: ").into_contextual()?;
 

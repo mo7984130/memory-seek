@@ -4,6 +4,8 @@ use crate::config::AppConfig;
 
 #[cfg(feature = "email")]
 pub mod email;
+#[cfg(feature = "ffmpeg")]
+pub mod ffmpeg;
 #[cfg(feature = "multi_level_cache")]
 pub mod multi_level_cache;
 #[cfg(feature = "s3_client")]
@@ -23,6 +25,8 @@ pub fn init(
     token_cipher::init(config, registry)?;
     #[cfg(feature = "multi_level_cache")]
     multi_level_cache::init(config, registry)?;
+    #[cfg(feature = "ffmpeg")]
+    ffmpeg::init(config, registry)?;
 
     Ok(())
 }

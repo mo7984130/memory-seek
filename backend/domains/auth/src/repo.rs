@@ -5,19 +5,20 @@ use common_core::{
     type_registry::{GetDepExt, TypeRegistry},
 };
 use common_crypto::token_cipher::SharedTokenCipher;
-use constant::RedisKeys;
+use constant::RedisKeys::{self, user::CACHE_OTHER_USER_INFO_TTL};
 use deadpool_redis::Pool;
 use multi_level_cache::{CacheConfig, MultiLevelCache};
 use sea_orm::ConnectionTrait;
-use share::visual_token::VisualToken;
-use type_auth::{UserInfo, UserRecord};
+use type_auth::{OtherUserInfo, UserInfo, UserRecord};
 use type_core::UserId;
+use type_visual::visual_token::VisualToken;
 
 use crate::{constant::CACHE_REFRESH_TOKEN_TTL, error::AuthError, mapper::AuthMapper};
 
 pub struct AuthRepo {
     cache_user_self_info: MultiLevelCache<Option<UserInfo>, AuthError>,
     cache_user_refresh_token: MultiLevelCache<Option<String>, AuthError>,
+    cache_other_user_info: MultiLevelCache<OtherUserInfo, AuthError>,
     token_cipher: SharedTokenCipher,
 }
 impl TryFrom<&TypeRegistry> for AuthRepo {
@@ -33,9 +34,12 @@ impl TryFrom<&TypeRegistry> for AuthRepo {
         );
         let cache_user_self_info =
             MultiLevelCache::new_with_name("user_self_info", redis.clone(), cache_config);
+        let cache_other_user_info =
+            MultiLevelCache::new_with_name("other_user_info", redis.clone(), cache_config);
         Ok(Self {
             cache_user_self_info,
             cache_user_refresh_token,
+            cache_other_user_info,
             token_cipher: registry.get_dep("AuthRepo", "SharedTokenCipher")?,
         })
     }
@@ -134,6 +138,27 @@ impl AuthRepo {
                 },
             )
             .await
+    }
+
+    pub async fn get_other_user_info_many(
+        &self,
+        db: &impl ConnectionTrait,
+        user_ids: Vec<UserId>,
+    ) -> Result<Vec<OtherUserInfo>, AuthError> {
+        let infos = self
+            .cache_other_user_info
+            .get_or_load_batch(
+                &user_ids,
+                |id| RedisKeys::user::cache_other_user_info(*id),
+                CACHE_OTHER_USER_INFO_TTL,
+                |miss_ids| async move {
+                    let infos = AuthMapper::query_other_user_info(db, &miss_ids).await?;
+                    Ok(infos)
+                },
+                |info| info.id,
+            )
+            .await?;
+        infos.into_iter().flatten().collect::<Vec<_>>().to_ok()
     }
 }
 

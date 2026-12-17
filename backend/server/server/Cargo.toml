@@ -13,9 +13,20 @@ email = ["dep:email_client"]
 token_cipher = ["dep:common-crypto"]
 multi_level_cache = ["dep:multi-level-cache"]
 s3_client = ["dep:s3-client"]
+job = ["dep:dc-task", "db"]
+ffmpeg = ["dep:video-processor"]
+
+visual = ["dep:visual", "db", "redis", "token_cipher", "multi_level_cache", "s3_client", "job", "ffmpeg"]
+auth = ["dep:auth", "db", "redis", "email", "token_cipher", "multi_level_cache", "s3_client"]
 
 [dependencies]
 common-core = { workspace = true, features = ["tokio"] }
+
+# auth
+auth = { workspace = true, optional = true }
+
+# visual
+visual = { workspace = true, optional = true }
 
 # db
 sea-orm = { workspace = true, optional = true, features = ["schema-sync", "entity-registry"] }
@@ -37,6 +48,11 @@ multi-level-cache = { workspace = true, optional = true }
 # s3_client
 s3-client = { workspace = true, optional = true, features = ["serde"] }
 
+# job
+dc-task = { workspace = true, optional = true }
+
+# ffmpeg
+video-processor = { workspace = true, optional = true }
 
 # 日志
 tracing.workspace = true
@@ -47,3 +63,4 @@ serde = { workspace = true, features = ["derive"] }
 config.workspace = true
 # 异步运行时
 tokio = { workspace = true }
+common-tokio.workspace = true

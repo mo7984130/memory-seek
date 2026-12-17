@@ -8,3 +8,4 @@ mod registry;
 
 pub use registry::SCHEMA_PREFIXES;
 pub use registry::SchemaPrefix;
+pub use registry::{INIT_INDEXES, InitIndexFn, InitIndexFuture};

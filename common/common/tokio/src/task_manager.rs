@@ -4,6 +4,7 @@ use std::{borrow::Cow, sync::Arc};
 
 use chrono::{DateTime, Local};
 use dashmap::DashMap;
+use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tracing::{debug, error, info};
@@ -16,6 +17,7 @@ pub enum TaskSchedule {
 #[derive(Clone)]
 pub struct TaskManager {
     inner: Arc<Inner>,
+    handle: Handle,
 }
 impl Default for TaskManager {
     fn default() -> Self {
@@ -31,16 +33,21 @@ pub struct Inner {
 
 impl TaskManager {
     pub fn new() -> Self {
-        Self::with_token(CancellationToken::new())
+        Self::new_full(CancellationToken::new(), Handle::current())
     }
 
-    pub fn with_token(cancel_token: CancellationToken) -> Self {
+    pub fn new_with_handle(handle: Handle) -> Self {
+        Self::new_full(CancellationToken::new(), handle)
+    }
+
+    pub fn new_full(cancel_token: CancellationToken, handle: Handle) -> Self {
         Self {
             inner: Arc::new(Inner {
                 cancel_token,
                 tasks: DashMap::new(),
                 waiting: Mutex::new(None),
             }),
+            handle,
         }
     }
 
@@ -64,10 +71,13 @@ impl TaskManager {
         let task_name = name.clone();
 
         debug!("启动任务: '{}'", name);
-        self.inner.tasks.entry(name).or_default().spawn(async move {
-            task(task_token).await;
-            debug!("任务'{}'已结束", task_name);
-        });
+        self.inner.tasks.entry(name).or_default().spawn_on(
+            async move {
+                task(task_token).await;
+                debug!("任务'{}'已结束", task_name);
+            },
+            &self.handle,
+        );
 
         Some(child_token)
     }
@@ -93,20 +103,23 @@ impl TaskManager {
         let task_token = child_token.clone();
 
         debug!("启动定时任务: {name}");
-        self.inner.tasks.entry(name).or_default().spawn(async move {
-            loop {
-                let delay = delay_until_next(schedule);
-                tokio::select! {
-                    biased;
-                    _ = tokio::time::sleep(delay) => {}
-                    _ = task_token.cancelled() => {
-                        debug!("定时任务取消: {task_name}");
-                        return;
+        self.inner.tasks.entry(name).or_default().spawn_on(
+            async move {
+                loop {
+                    let delay = delay_until_next(schedule);
+                    tokio::select! {
+                        biased;
+                        _ = tokio::time::sleep(delay) => {}
+                        _ = task_token.cancelled() => {
+                            debug!("定时任务取消: {task_name}");
+                            return;
+                        }
                     }
+                    task(task_token.clone()).await;
                 }
-                task(task_token.clone()).await;
-            }
-        });
+            },
+            &self.handle,
+        );
 
         Some(child_token)
     }
@@ -128,20 +141,23 @@ impl TaskManager {
         let task_token = child_token.clone();
 
         debug!("启动间隔任务: {name}");
-        self.inner.tasks.entry(name).or_default().spawn(async move {
-            let mut interval_timer = tokio::time::interval(interval);
-            loop {
-                tokio::select! {
-                    biased;
-                    _ = interval_timer.tick() => {}
-                    _ = task_token.cancelled() => {
-                        debug!("间隔任务 '{}' 被取消", task_name);
-                        return;
+        self.inner.tasks.entry(name).or_default().spawn_on(
+            async move {
+                let mut interval_timer = tokio::time::interval(interval);
+                loop {
+                    tokio::select! {
+                        biased;
+                        _ = interval_timer.tick() => {}
+                        _ = task_token.cancelled() => {
+                            debug!("间隔任务 '{}' 被取消", task_name);
+                            return;
+                        }
                     }
+                    task(task_token.clone()).await;
                 }
-                task(task_token.clone()).await;
-            }
-        });
+            },
+            &self.handle,
+        );
 
         Some(child_token)
     }

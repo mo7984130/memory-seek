@@ -48,7 +48,7 @@ pub async fn start_server() -> Result<(), ContextualError> {
     );
     let AppRouter { public, protected } = router;
     let protected = protected.layer(axum::middleware::from_fn_with_state(
-        init_bundle.state,
+        init_bundle.state.clone(),
         middlewares::auth_middleware,
     ));
 
@@ -60,12 +60,23 @@ pub async fn start_server() -> Result<(), ContextualError> {
         .layer(axum::middleware::from_fn(middlewares::trace_id_middleware))
         .layer(axum::middleware::from_fn(middlewares::client_ip_middleware));
 
+    let task_manager = init_bundle.state.task_manager.clone();
+
     axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(shutdown_trigger())
     .await?;
+
+    tracing::info!("等待后台任务退出");
+    task_manager.shutdown();
+    if !task_manager
+        .wait_for_all(Some(std::time::Duration::from_secs(30)))
+        .await
+    {
+        tracing::warn!("后台任务未在超时内退出");
+    }
 
     tracing::info!("服务已完全关闭");
     Ok(())

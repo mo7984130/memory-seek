@@ -31,15 +31,15 @@ pub struct S3Client {
 
 #[derive(Debug, thiserror::Error)]
 pub enum S3Error {
-    #[error("Io错误: {}", 0)]
+    #[error("Io错误")]
     Io(#[from] std::io::Error),
-    #[error("Oss错误 {}", 0)]
+    #[error("Oss错误")]
     Oss(#[from] s3::error::S3Error),
-    #[error("凭证错误 {}", 0)]
+    #[error("凭证错误")]
     Credential(#[from] s3::creds::error::CredentialsError),
-    #[error("请求错误 {}", 0)]
+    #[error("请求错误")]
     Reqwest(#[from] reqwest::Error),
-    #[error("请求错误 {}, {}", status, url)]
+    #[error("请求错误")]
     Http { url: String, status: StatusCode },
 }
 impl S3Error {
@@ -311,9 +311,13 @@ impl S3Client {
         key: impl AsRef<str>,
         process: String,
     ) -> Result<Bytes> {
-        let url = self
-            .get_signed_url_with_param(key, DEFAULT_TTL, Some(process))
-            .await?;
+        let url = if process.is_empty() {
+            self.get_signed_url_with_param(key, DEFAULT_TTL, None)
+                .await?
+        } else {
+            self.get_signed_url_with_param(key, DEFAULT_TTL, Some(process))
+                .await?
+        };
         retry_429(|| async {
             let resp = self.inner.client.get(&url).send().await?;
             if !resp.status().is_success() {

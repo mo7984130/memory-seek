@@ -1,20 +1,33 @@
 use std::{
-    fmt,
-    pin::Pin,
+    sync::Arc,
     task::{Context, Poll},
 };
 
+use bytes::Bytes;
+use common_core::ext::result::ToOkExt;
 use http_body::{Frame, SizeHint};
-use http_body_util::BodyExt;
 
-use crate::transport::TransportError;
+use crate::error::ApiError;
+use http_body_util::BodyExt;
+use std::pin::Pin;
 
 pub enum Body {
     Empty,
     Bytes(Option<bytes::Bytes>),
-    Stream(
-        Pin<Box<dyn http_body::Body<Data = bytes::Bytes, Error = TransportError> + Send + 'static>>,
-    ),
+    Stream(Pin<Box<dyn http_body::Body<Data = bytes::Bytes, Error = ApiError> + Send + 'static>>),
+}
+impl From<Body> for reqwest::Body {
+    fn from(body: Body) -> Self {
+        match body {
+            Body::Empty => reqwest::Body::from(""),
+            Body::Bytes(None) => reqwest::Body::from(""),
+            Body::Bytes(Some(b)) => reqwest::Body::from(b),
+            Body::Stream(stream_body) => {
+                let data_stream = stream_body.into_data_stream();
+                reqwest::Body::wrap_stream(data_stream)
+            }
+        }
+    }
 }
 
 impl Body {
@@ -24,14 +37,14 @@ impl Body {
     }
 
     #[inline]
-    pub fn from_bytes(bytes: impl Into<bytes::Bytes>) -> Self {
+    pub fn bytes(bytes: impl Into<bytes::Bytes>) -> Self {
         Self::Bytes(Some(bytes.into()))
     }
 
     #[inline]
     pub fn stream<B>(body: B) -> Self
     where
-        B: http_body::Body<Data = bytes::Bytes, Error = TransportError> + Send + 'static,
+        B: http_body::Body<Data = bytes::Bytes, Error = ApiError> + Send + 'static,
     {
         Self::Stream(Box::pin(body))
     }
@@ -39,27 +52,14 @@ impl Body {
     /// 将响应体完整读取为字节。
     ///
     /// 流式响应体会被全量缓冲,大响应或事件流请改用逐帧读取。
-    pub async fn collect(self) -> Result<bytes::Bytes, TransportError> {
+    pub async fn collect(self) -> Result<bytes::Bytes, ApiError> {
         Ok(BodyExt::collect(self).await?.to_bytes())
-    }
-}
-
-impl fmt::Debug for Body {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Body::Empty => f.write_str("Body::Empty"),
-            Body::Bytes(bytes) => f
-                .debug_tuple("Body::Bytes")
-                .field(&bytes.as_ref().map(|bytes| bytes.len()))
-                .finish(),
-            Body::Stream(_) => f.write_str("Body::Stream"),
-        }
     }
 }
 
 impl http_body::Body for Body {
     type Data = bytes::Bytes;
-    type Error = TransportError;
+    type Error = ApiError;
 
     fn poll_frame(
         self: Pin<&mut Self>,
@@ -88,5 +88,36 @@ impl http_body::Body for Body {
             }
             Body::Stream(body) => body.size_hint(),
         }
+    }
+}
+
+pub type StreamFactory = Arc<
+    dyn Fn() -> Pin<
+            Box<
+                dyn Future<
+                        Output = Result<
+                            Pin<Box<dyn http_body::Body<Data = Bytes, Error = ApiError> + Send>>,
+                            ApiError,
+                        >,
+                    > + Send,
+            >,
+        > + Send
+        + Sync,
+>;
+
+#[derive(Clone)]
+pub enum ReqBody {
+    Empty,
+    Bytes(bytes::Bytes),
+    Stream(StreamFactory),
+}
+impl ReqBody {
+    pub async fn into_body(self) -> Result<Body, ApiError> {
+        match self {
+            ReqBody::Empty => Body::Empty,
+            ReqBody::Bytes(b) => Body::Bytes(Some(b)),
+            ReqBody::Stream(fac) => Body::Stream((fac)().await?),
+        }
+        .to_ok()
     }
 }

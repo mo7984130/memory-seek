@@ -11,6 +11,8 @@ pub struct AppState {
     pub s3_client: s3_client::S3Client,
     #[cfg(feature = "token_cipher")]
     pub token_cipher: common_crypto::token_cipher::SharedTokenCipher,
+
+    pub task_manager: common_tokio::TaskManager,
 }
 impl FromRegistry for AppState {
     #[cfg(any(
@@ -18,7 +20,7 @@ impl FromRegistry for AppState {
         feature = "redis",
         feature = "email",
         feature = "s3_client",
-        feature = "token_cipher"
+        feature = "token_cipher",
     ))]
     fn from_registry(
         registry: &common_core::type_registry::TypeRegistry,
@@ -35,6 +37,7 @@ impl FromRegistry for AppState {
             s3_client: registry.get_dep("App", "S3Client")?,
             #[cfg(feature = "token_cipher")]
             token_cipher: registry.get_dep("App", "TokenCipher")?,
+            task_manager: registry.get_dep("App", "TaskManager")?,
         }
         .to_ok()
     }
@@ -44,11 +47,14 @@ impl FromRegistry for AppState {
         feature = "redis",
         feature = "email",
         feature = "s3_client",
-        feature = "token_cipher"
+        feature = "token_cipher",
     )))]
     fn from_registry(
-        _registry: &common_core::type_registry::TypeRegistry,
+        registry: &common_core::type_registry::TypeRegistry,
     ) -> Result<Self, common_core::contextual::ContextualError> {
-        Ok(Self {})
+        use common_core::type_registry::GetDepExt;
+        Ok(Self {
+            task_manager: registry.get_dep("App", "TaskManager")?,
+        })
     }
 }

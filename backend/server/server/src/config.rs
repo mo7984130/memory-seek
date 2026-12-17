@@ -11,6 +11,9 @@ use tracing::{debug, info};
 pub type ConfigSource = ::config::Config;
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[serde(default)]
+    pub dirs: crate::setup::base::dirs::Config,
+
     #[cfg(feature = "db")]
     pub database: crate::setup::base::db::Config,
     #[cfg(feature = "redis")]
@@ -25,6 +28,18 @@ pub struct AppConfig {
     #[cfg(feature = "multi_level_cache")]
     #[serde(default)]
     pub multi_level_cache: multi_level_cache::CacheConfig,
+
+    #[cfg(feature = "visual")]
+    #[serde(default)]
+    pub visual_config: visual::config::VisualConfig,
+
+    #[cfg(feature = "ffmpeg")]
+    #[serde(default)]
+    pub video_processor_config: video_processor::config::VideoProcessorConfig,
+
+    #[cfg(feature = "job")]
+    #[serde(default)]
+    pub job_config: dc_task::config::TaskConfig,
 }
 
 impl AppConfig {

@@ -1,6 +1,6 @@
 use common_core::{contextual::ContextualError, type_registry::TypeRegistry};
 use common_web::app_router::AppRouter;
-#[cfg(feature = "auth")]
+#[cfg(any(feature = "auth", feature = "visual"))]
 use common_web::web_domain::WebDomain;
 
 pub fn init(
@@ -11,6 +11,9 @@ pub fn init(
 
     #[cfg(feature = "auth")]
     auth::controller::AuthDomain::init("/auth", registry, &mut router)?;
+
+    #[cfg(feature = "visual")]
+    visual::controller::VisualDomain::init("/visual", registry, &mut router)?;
 
     Ok(router)
 }

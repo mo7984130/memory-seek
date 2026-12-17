@@ -8,6 +8,7 @@ license.workspace = true
 common-core.workspace = true
 type-core.workspace = true
 type-auth.workspace = true
+type-visual.workspace = true
 
 # Http类型库
 http.workspace = true
@@ -22,11 +23,18 @@ thiserror.workspace = true
 serde.workspace = true
 # 异步运行时
 tokio.workspace = true
+tokio-util.workspace = true
+tokio-stream.workspace = true
 # 效验
 validator.workspace = true
+# 日志
+tracing.workspace = true
 
 # 序列化
 serde_json.workspace = true
+# 哈希
+blake3.workspace = true
 
 # 网络请求
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+futures-util.workspace = true

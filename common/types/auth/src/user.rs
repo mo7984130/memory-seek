@@ -13,7 +13,7 @@ pub struct UserInfo {
     pub email: String,
 
     /// 头像令牌
-    pub avatar_token: Option<VisualTokenStr>,
+    pub avatar_token: Option<VisualTokenView>,
 
     /// 创建时间
     pub created_at: DateTime,
@@ -23,7 +23,7 @@ pub struct UserInfo {
 mod entity {
     use common_core::{contextual::ContextualError, ext::result::ToOkExt, time::DateTime};
     use sea_orm::entity::prelude::*;
-    use type_core::{UserId, viusal::VisualTokenStr};
+    use type_core::{UserId, visual::VisualTokenView};
 
     use super::*;
 
@@ -114,7 +114,7 @@ mod entity {
         /// 为头像文件 ID 生成加密访问令牌
         pub fn from_record(
             user: UserRecord,
-            generate_avatar_token: impl FnOnce(String) -> Result<VisualTokenStr, ContextualError>,
+            generate_avatar_token: impl FnOnce(String) -> Result<VisualTokenView, ContextualError>,
         ) -> Result<Self, ContextualError> {
             UserInfo {
                 id: user.id,
@@ -146,4 +146,4 @@ use common_core::time::DateTime;
 #[cfg(feature = "orm")]
 pub use entity::*;
 use serde::{Deserialize, Serialize};
-use type_core::{UserId, viusal::VisualTokenStr};
+use type_core::{UserId, visual::VisualTokenView};

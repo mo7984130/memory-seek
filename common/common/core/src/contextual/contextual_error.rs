@@ -46,10 +46,16 @@ pub enum Reason {
     EmailSendFail,
     // Oss
     OssError,
+    // Axum
+    AxumError,
     // 加密（只用于内部数据）
     EncryptFail,
     // 序列化 (只用于内部数据)
     SerializeFail,
+    // 网络
+    NetworkError,
+    // 处理
+    ProcessError,
 }
 
 impl ContextualError {

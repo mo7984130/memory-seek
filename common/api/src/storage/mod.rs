@@ -5,14 +5,7 @@ pub use auth_storage::AuthStorage;
 
 use serde::{Serialize, de::DeserializeOwned};
 
-#[derive(Debug, thiserror::Error)]
-pub enum StorageError {
-    #[error("IO 错误: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("序列化错误: {0}")]
-    Serde(#[from] serde_json::Error),
-}
-
+pub use common_core::util::DeferredFileError as StorageError;
 pub struct StorageEntry {
     pub key: String,
     pub value: serde_json::Value,
@@ -28,6 +21,11 @@ impl StorageEntry {
 }
 
 pub trait Storage: Send + Sync + 'static {
+    /// 绑定当前操作用户，后续读写落到该用户对应的存储空间。
+    fn bind_user(&self, _username: &str) -> Result<(), StorageError> {
+        Ok(())
+    }
+
     fn get<T>(&self, key: &str) -> Result<Option<T>, StorageError>
     where
         T: DeserializeOwned;
@@ -67,4 +65,6 @@ pub trait Storage: Send + Sync + 'static {
 
         Ok(())
     }
+
+    fn flush(&self) -> Result<(), StorageError>;
 }

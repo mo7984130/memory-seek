@@ -15,6 +15,10 @@ words = [
     "clippy",
     "cli",
     "txn",
+    "gpui",
+    "wgpu",
+    "keyset",
+    "infos",
 
     "HKDF",
     "matroska",
@@ -27,6 +31,11 @@ words = [
     # deadpool-redis
     "deadpool",
     "STARTTLS",
+    "faststart",
+    "movflags",
+    "yuv",
+    "libsvtav",
+    "crf",
 
     "DRIFTC",
 

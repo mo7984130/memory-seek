@@ -54,13 +54,13 @@ pub struct AuditEvent {
     pub occurred_at: DateTime,
 }
 impl AuditEvent {
-    pub fn new(event_type: impl Into<String>, actor: AuditActor) -> Self {
+    pub fn new(event_type: impl Into<String>, actor: AuditActor, detail: Option<Value>) -> Self {
         Self {
             event_type: event_type.into(),
             actor,
             target_type: None,
             target_id: None,
-            detail: None,
+            detail,
             occurred_at: time::now(),
         }
     }
@@ -100,15 +100,12 @@ mod entity {
         #[sea_orm(primary_key)]
         pub event_id: AuditId,
 
-        #[sea_orm(indexed)]
         pub event_type: String,
 
         /// 操作者类型
-        #[sea_orm(indexed)]
         pub actor_type: String,
 
         /// 操作者 ID，System 为 NULL
-        #[sea_orm(indexed)]
         pub actor_id: Option<i64>,
 
         /// 目标类型
@@ -119,8 +116,6 @@ mod entity {
 
         #[sea_orm(column_type = "JsonBinary")]
         pub detail: Option<Json>,
-
-        #[sea_orm(indexed)]
         #[sea_orm(default_expr = "sea_orm::sea_query::Expr::current_timestamp()")]
         pub created_at: common_core::time::DateTime,
     }

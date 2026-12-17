@@ -19,17 +19,18 @@ use common_crypto::{
 };
 use common_db::db_transaction;
 use constant::{AuditEventTypes, RedisKeys};
-use media_validator::{MediaMetadata, MediaValidator};
+use media_validator::MediaValidator;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
-use share::visual_token::VisualToken;
 use tokio::task;
 use type_auth::{
-    CreateAdminArgs, InviterCodeResponse, LoginRequest, LoginResponse, RefreshAccessTokenResponse,
-    RegisterRequest, SendEmailRequest, UpdateNicknameRequest, UserInfo,
+    CreateAdminArgs, GetOtherUserInfoParam, InviterCodeResponse, LoginRequest, LoginResponse,
+    OtherUserInfo, RefreshAccessTokenResponse, RegisterRequest, SendEmailRequest,
+    UpdateNicknameRequest, UserInfo,
 };
 use type_core::UserId;
-use type_core::viusal::VisualTokenStr;
+use type_core::visual::VisualTokenView;
+use type_visual::visual_token::VisualToken;
 use validator::Validate;
 
 use crate::constant::{
@@ -114,7 +115,11 @@ impl AuthService {
             if let AuthInsertResult::Suc(user) = &result {
                 AuditRecorder::append(
                     txn,
-                    AuditEvent::new(AuditEventTypes::auth::Register, AuditActor::User(user.id)),
+                    AuditEvent::new(
+                        AuditEventTypes::auth::Register,
+                        AuditActor::User(user.id),
+                        None,
+                    ),
                 )
                 .await?;
             };
@@ -326,8 +331,11 @@ impl AuthService {
 
             AuditRecorder::append(
                 txn,
-                AuditEvent::new(AuditEventTypes::auth::Login, AuditActor::User(user.id))
-                    .with_detail(serde_json::json!({ "client_ip": client_ip })),
+                AuditEvent::new(
+                    AuditEventTypes::auth::Login,
+                    AuditActor::User(user.id),
+                    Some(json!({ "client_ip": client_ip })),
+                ),
             )
             .await?;
 
@@ -452,8 +460,8 @@ impl AuthService {
                 AuditEvent::new(
                     AuditEventTypes::user::UpdateNickname,
                     AuditActor::User(user_id),
-                )
-                .with_detail(json!({"new_nickname": nickname})),
+                    Some(json!({"new_nickname": nickname})),
+                ),
             )
             .await?;
             Ok::<_, AuthError>(())
@@ -472,15 +480,29 @@ impl AuthService {
         state: Arc<AuthState>,
         user_id: UserId,
         avatar: Bytes,
-    ) -> Result<VisualTokenStr, AuthError> {
+    ) -> Result<VisualTokenView, AuthError> {
         // 效验图片
         let metadata = MediaValidator::validate_image(avatar.clone())?;
 
+        let avatar = task::spawn_blocking(move || {
+            image_processor::to_webp(
+                &avatar,
+                image_processor::WebpOptions::square(image_processor::AVATAR_MAX_DIMENSION),
+            )
+        })
+        .await
+        .into_contextual()??;
+
         // 上传图片
-        let avatar_key = Self::avatar_file_id(user_id, &metadata);
+        let avatar_key = format!(
+            "avatars/{}/{}.{}",
+            user_id,
+            uuid::Uuid::new_v4().simple(),
+            "webp"
+        );
         state
             .s3_client
-            .upload(&avatar_key, &avatar, metadata.kind.mime_type())
+            .upload(&avatar_key, &avatar.bytes, metadata.kind.mime_type())
             .await
             .into_contextual()?;
 
@@ -493,8 +515,8 @@ impl AuthService {
                 AuditEvent::new(
                     AuditEventTypes::user::UpdateAvatar,
                     AuditActor::User(user_id),
-                )
-                .with_detail(json!({"avatar_key": avatar_key})),
+                    Some(json!({"avatar_key": avatar_key})),
+                ),
             )
             .await?;
 
@@ -543,18 +565,21 @@ impl AuthService {
             None => Err(AuthError::UserNotFound),
         }
     }
+
+    #[tracing::instrument(skip_all, fields(
+        user_id = %user_id
+    ))]
+    pub async fn get_other_user_info(
+        state: Arc<AuthState>,
+        user_id: UserId,
+        req: GetOtherUserInfoParam,
+    ) -> Result<Vec<OtherUserInfo>, AuthError> {
+        state
+            .repo
+            .get_other_user_info_many(&state.db, req.user_ids)
+            .await
+    }
 }
 
 // 删除
 impl AuthService {}
-
-impl AuthService {
-    fn avatar_file_id(user_id: UserId, metadata: &MediaMetadata) -> String {
-        format!(
-            "avatars/{}/{}.{}",
-            user_id,
-            uuid::Uuid::new_v4().simple(),
-            metadata.kind.ext()
-        )
-    }
-}

@@ -1,72 +1,114 @@
 use std::{
     collections::HashMap,
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
-    sync::RwLock,
+    sync::Mutex,
 };
 
+use common_core::util::DeferredFile;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::storage::{Storage, StorageEntry, StorageError};
-
+const CURRENT_USER_FILE: &str = "current";
+struct Inner {
+    current_user: Option<String>,
+    file: Option<DeferredFile<HashMap<String, Value>>>,
+}
 pub struct FileStorage {
-    path: PathBuf,
-    data: RwLock<HashMap<String, Value>>,
+    dir: PathBuf,
+    inner: Mutex<Inner>,
 }
 
 impl FileStorage {
-    pub fn new(path: impl Into<PathBuf>) -> Result<Self, StorageError> {
-        let path = path.into();
-
-        let data = match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => HashMap::new(),
-            Err(error) => return Err(error.into()),
+    pub fn new(dir: impl AsRef<Path>) -> Result<Self, StorageError> {
+        let dir = dir.as_ref().to_path_buf();
+        let current_user = Self::load_current_user(&dir)?;
+        let file = match current_user.as_deref() {
+            Some(username) => Some(DeferredFile::load(Self::user_path(&dir, username))?),
+            None => None,
         };
 
         Ok(Self {
-            path,
-            data: RwLock::new(data),
+            dir,
+            inner: Mutex::new(Inner { current_user, file }),
         })
     }
 
-    fn save(&self, data: &HashMap<String, Value>) -> Result<(), StorageError> {
-        let bytes = serde_json::to_vec(data)?;
+    fn user_path(dir: &Path, username: &str) -> PathBuf {
+        dir.join(format!("{username}.json"))
+    }
 
-        let parent = self.path.parent().unwrap_or(Path::new("."));
-        fs::create_dir_all(parent)?;
+    fn current_path(dir: &Path) -> PathBuf {
+        dir.join(CURRENT_USER_FILE)
+    }
 
-        let temp_path = self.path.with_extension("tmp");
+    fn load_current_user(dir: &Path) -> Result<Option<String>, StorageError> {
+        let path = Self::current_path(dir);
 
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&temp_path)?;
+        let username = match fs::read_to_string(&path) {
+            Ok(v) => v.trim().to_owned(),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
 
-        file.write_all(&bytes)?;
-        file.sync_all()?;
+        if username.is_empty() {
+            return Ok(None);
+        }
 
-        fs::rename(&temp_path, &self.path)?;
+        Ok(Some(username))
+    }
+
+    fn save_current_user(dir: &Path, username: &str) -> Result<(), StorageError> {
+        fs::create_dir_all(dir)?;
+
+        let path = Self::current_path(dir);
+        let tmp = path.with_extension("tmp");
+        fs::write(&tmp, username)?;
+        fs::rename(&tmp, &path)?;
 
         Ok(())
     }
 }
 
 impl Storage for FileStorage {
+    fn bind_user(&self, username: &str) -> Result<(), StorageError> {
+        let mut inner = self.inner.lock()?;
+
+        if inner.current_user.as_deref() == Some(username) {
+            return Ok(());
+        }
+
+        // 切换前保存旧用户数据
+        if let Some(file) = inner.file.as_ref() {
+            file.save()?;
+        }
+
+        let file = DeferredFile::load(Self::user_path(&self.dir, username))?;
+        Self::save_current_user(&self.dir, username)?;
+
+        inner.current_user = Some(username.to_owned());
+        inner.file = Some(file);
+
+        Ok(())
+    }
+
     fn get<T>(&self, key: &str) -> Result<Option<T>, StorageError>
     where
         T: DeserializeOwned,
     {
-        let data = self.data.read().unwrap();
+        let inner = self.inner.lock()?;
+        let Some(file) = inner.file.as_ref() else {
+            return Ok(None);
+        };
 
-        data.get(key)
-            .cloned()
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(Into::into)
+        file.with(|data| {
+            data.get(key)
+                .cloned()
+                .map(serde_json::from_value)
+                .transpose()
+        })
+        .map_err(Into::into)
     }
 
     fn set<T>(&self, key: &str, value: T) -> Result<(), StorageError>
@@ -75,19 +117,15 @@ impl Storage for FileStorage {
     {
         let value = serde_json::to_value(value)?;
 
-        let mut data = self.data.write().unwrap();
+        let inner = self.inner.lock()?;
+        let file = inner
+            .file
+            .as_ref()
+            .ok_or_else(|| io::Error::other("未绑定用户"))?;
 
-        let old = data.insert(key.to_owned(), value);
-
-        if let Err(error) = self.save(&data) {
-            if let Some(old) = old {
-                data.insert(key.to_owned(), old);
-            } else {
-                data.remove(key);
-            }
-
-            return Err(error);
-        }
+        file.update(|data| {
+            data.insert(key.to_owned(), value);
+        });
 
         Ok(())
     }
@@ -96,29 +134,28 @@ impl Storage for FileStorage {
     where
         I: IntoIterator<Item = StorageEntry>,
     {
-        let mut data = self.data.write().unwrap();
-        let mut next = data.clone();
+        let inner = self.inner.lock()?;
+        let file = inner
+            .file
+            .as_ref()
+            .ok_or_else(|| io::Error::other("未绑定用户"))?;
 
-        for entry in entries {
-            next.insert(entry.key, entry.value);
-        }
-
-        self.save(&next)?;
-        *data = next;
+        file.update(|data| {
+            for entry in entries {
+                data.insert(entry.key, entry.value);
+            }
+        });
 
         Ok(())
     }
 
     fn remove(&self, key: &str) -> Result<(), StorageError> {
-        let mut data = self.data.write().unwrap();
+        let inner = self.inner.lock()?;
 
-        let Some(old) = data.remove(key) else {
-            return Ok(());
-        };
-
-        if let Err(error) = self.save(&data) {
-            data.insert(key.to_owned(), old);
-            return Err(error);
+        if let Some(file) = inner.file.as_ref() {
+            file.update(|data| {
+                data.remove(key);
+            });
         }
 
         Ok(())
@@ -129,26 +166,25 @@ impl Storage for FileStorage {
         I: IntoIterator<Item = K>,
         K: AsRef<str>,
     {
-        let keys = keys
-            .into_iter()
-            .map(|key| key.as_ref().to_owned())
-            .collect::<Vec<_>>();
+        let inner = self.inner.lock()?;
 
-        let mut data = self.data.write().unwrap();
-        let mut next = data.clone();
-
-        let mut changed = false;
-
-        for key in keys {
-            changed |= next.remove(&key).is_some();
+        if let Some(file) = inner.file.as_ref() {
+            file.update(|data| {
+                for key in keys {
+                    data.remove(key.as_ref());
+                }
+            });
         }
 
-        if !changed {
-            return Ok(());
-        }
+        Ok(())
+    }
 
-        self.save(&next)?;
-        *data = next;
+    fn flush(&self) -> Result<(), StorageError> {
+        let inner = self.inner.lock()?;
+
+        if let Some(file) = inner.file.as_ref() {
+            file.save()?;
+        }
 
         Ok(())
     }

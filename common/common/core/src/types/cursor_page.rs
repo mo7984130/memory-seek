@@ -1,4 +1,8 @@
+use std::ops::Deref;
+
 use serde::{Deserialize, Serialize};
+
+use crate::{contextual::ContextualError, ext::result::ToOkExt};
 
 #[derive(Serialize, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +51,45 @@ impl<T, C> CursorPage<T, C> {
         }
     }
 
+    #[inline]
+    pub fn map_entity<U, F>(self, map_f: F) -> CursorPage<U, C>
+    where
+        F: FnMut(T) -> U,
+    {
+        let CursorPage {
+            records,
+            next_cursor,
+            has_more,
+        } = self;
+        CursorPage {
+            records: records.into_iter().map(map_f).collect(),
+            next_cursor,
+            has_more,
+        }
+    }
+
+    #[inline]
+    pub fn try_map_entity<U, F>(self, mut map_f: F) -> Result<CursorPage<U, C>, ContextualError>
+    where
+        F: FnMut(T) -> Result<U, ContextualError>,
+    {
+        let CursorPage {
+            records,
+            next_cursor,
+            has_more,
+        } = self;
+        let mut new_records = Vec::with_capacity(records.len());
+        for record in records {
+            new_records.push(map_f(record)?);
+        }
+        CursorPage {
+            records: new_records,
+            next_cursor,
+            has_more,
+        }
+        .to_ok()
+    }
+
     /// 仅在存在下一页时用最后一条记录生成下一页游标
     #[inline]
     pub fn with_next_cursor<C2, F>(self, get_cursor: F) -> CursorPage<T, C2>
@@ -81,6 +124,13 @@ impl<T, C> CursorPage<T, C> {
             page: self,
             total_count,
         }
+    }
+
+    #[inline]
+    pub fn append(&mut self, next: CursorPage<T, C>) {
+        self.records.extend(next.records);
+        self.has_more = next.has_more;
+        self.next_cursor = next.next_cursor;
     }
 }
 
@@ -118,6 +168,14 @@ impl<T> CursorPage<T, ()> {
             next_cursor: None,
             has_more,
         }
+    }
+}
+
+impl<T, C> Deref for CursorPage<T, C> {
+    type Target = Vec<T>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.records
     }
 }
 
