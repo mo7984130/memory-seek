@@ -114,6 +114,18 @@ wait_until() {
     done
 }
 
+check_server_log() {
+    local log_file="$E2E_LOG_DIR/web-server.log"
+    [[ -f "$log_file" ]] || return 0
+
+    local matched
+    matched="$(awk '$2 == "ERROR" || $2 == "WARN" { print NR ":" $0 }' "$log_file")"
+    if [[ -n "$matched" ]]; then
+        printf '\nERROR: web-server 日志包含 ERROR/WARN:\n%s\n' "$matched" >&2
+        return 1
+    fi
+}
+
 stop_server() {
     local pid="${server_pid:-}"
 
@@ -277,6 +289,9 @@ rc=${PIPESTATUS[0]}
 set -e
 
 log "e2e 退出码: $rc"
+if ! check_server_log; then
+    rc=1
+fi
 log "web-server 日志: $E2E_LOG_DIR/web-server.log"
 log "e2e 日志: $E2E_LOG_DIR/e2e.log"
 
