@@ -9,6 +9,12 @@ pub(crate) mod once;
 pub(crate) mod test;
 
 #[derive(clap::Parser)]
+struct Args {
+    #[command(subcommand)]
+    command: Option<Cli>,
+}
+
+#[derive(clap::Subcommand)]
 enum Cli {
     Once,
     Test,
@@ -16,7 +22,7 @@ enum Cli {
 
 #[tokio::main]
 async fn main() {
-    let cli = Cli::parse();
+    let cli = Args::parse().command.unwrap_or(Cli::Once);
 
     if let Err(error) = run(cli).await {
         eprintln!("{:?}", error);
