@@ -18,6 +18,7 @@ words = [
     "gpui",
     "wgpu",
     "keyset",
+    "infos",
 
     "HKDF",
     "matroska",

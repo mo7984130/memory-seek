@@ -140,7 +140,7 @@ impl AuthRepo {
             .await
     }
 
-    pub async fn get_other_user_info(
+    pub async fn get_other_user_info_many(
         &self,
         db: &impl ConnectionTrait,
         user_ids: Vec<UserId>,

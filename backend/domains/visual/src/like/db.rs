@@ -58,7 +58,7 @@ pub(super) async fn is_liked(
         .into_contextual()?;
     let set = visual_ids
         .into_iter()
-        .map(|id| ExistingVisualId::new(id))
+        .map(ExistingVisualId::new)
         .collect::<HashSet<_>>();
     Ok(set)
 }

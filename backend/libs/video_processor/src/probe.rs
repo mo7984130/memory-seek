@@ -48,16 +48,16 @@ impl Ffmpeg {
             VideoProcessorError::Probe(format!("无法解析 ffmpeg 版本输出: {}", path.display()))
         })?;
 
-        if let Some(found) = version {
-            if found < requirements.min_version {
-                return Err(VideoProcessorError::VersionTooOld {
-                    found: format!("{}.{}", found.0, found.1),
-                    required: format!(
-                        "{}.{}",
-                        requirements.min_version.0, requirements.min_version.1
-                    ),
-                });
-            }
+        if let Some(found) = version
+            && found < requirements.min_version
+        {
+            return Err(VideoProcessorError::VersionTooOld {
+                found: format!("{}.{}", found.0, found.1),
+                required: format!(
+                    "{}.{}",
+                    requirements.min_version.0, requirements.min_version.1
+                ),
+            });
         }
 
         let encoders = if requirements.encoders.is_empty() {
@@ -101,7 +101,7 @@ impl Ffmpeg {
     ///
     /// 统一处理：失败时截取 stderr 尾部、丢弃时终止子进程、独立进程组、空 stdin。
     pub async fn run(&self, args: &[String]) -> VResult<()> {
-        let mut cmd = TokioCommand::new(&self.path());
+        let mut cmd = TokioCommand::new(self.path());
         cmd.args(args);
         cmd.kill_on_drop(true);
         #[cfg(unix)]

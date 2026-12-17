@@ -10,4 +10,4 @@ thiserror.workspace = true
 # 异步
 tokio = { workspace = true, features = ["process"] }
 # 序列化
-serde.workspace = true
+serde = { workspace = true, features = ["derive"] }

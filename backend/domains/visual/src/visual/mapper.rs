@@ -86,7 +86,7 @@ pub(super) async fn exists_by_hash(
         .one(db)
         .await
         .into_contextual()?
-        .map(|id| ExistingVisualId::new(id))
+        .map(ExistingVisualId::new)
         .to_ok()
 }
 
@@ -158,7 +158,7 @@ pub(super) async fn ensure_exists(
         .await
         .into_contextual()?
         .into_iter()
-        .map(|id| ExistingVisualId::new(id))
+        .map(ExistingVisualId::new)
         .collect::<Vec<_>>();
 
     if existing_ids.len() != visual_ids.len() {

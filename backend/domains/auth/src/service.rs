@@ -576,7 +576,7 @@ impl AuthService {
     ) -> Result<Vec<OtherUserInfo>, AuthError> {
         state
             .repo
-            .get_other_user_info(&state.db, req.user_ids)
+            .get_other_user_info_many(&state.db, req.user_ids)
             .await
     }
 }

@@ -72,7 +72,8 @@ pub async fn deletes(
 ) -> VisualResult<()> {
     let collection_ids = req.collection_ids;
     db_transaction!(&state.db, |txn| {
-        let collection_ids = collection_mapper::ensure_owneds(txn, user_id, collection_ids).await?;
+        let collection_ids =
+            collection_mapper::ensure_owned_many(txn, user_id, collection_ids).await?;
         state.collection_repo.deletes(txn, &collection_ids).await?;
         collection_visual_mapper::deletes(txn, &collection_ids).await?;
 

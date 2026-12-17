@@ -126,7 +126,7 @@ pub async fn ensure_owned(
     }
 }
 
-pub async fn ensure_owneds(
+pub async fn ensure_owned_many(
     db: &impl ConnectionTrait,
     user_id: UserId,
     collection_ids: Vec<CollectionId>,
